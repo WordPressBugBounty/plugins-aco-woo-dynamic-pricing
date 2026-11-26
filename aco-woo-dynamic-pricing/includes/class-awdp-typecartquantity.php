@@ -69,11 +69,11 @@ class AWDP_typeCartQuantity
                             array ( new AWDP_Discount(), 'validate_discount_rules' ), 
                             array ( $cart_item, $rule, $rules_to_validate, $cart_item, true ) 
                         );
-                        $onSale = $rule['disable_on_sale'] ? ( $cart_item['data']->get_sale_price() == '' ) : true;
+                        $onSale = ! empty( $rule['disable_on_sale'] ) ? ! $cart_item['data']->is_on_sale( 'edit' ) : true; // Same on-sale test as the per-product check (a scheduled sale is not on sale yet)
                         if ( $validate && $onSale ) {
                             $product_data           = $cart_item['data']->get_data();
                             // $wdp_cart_totals        = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                            $wdp_cart_totals        = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                            $wdp_cart_totals        = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                             $wdp_cart_items         = $wdp_cart_items + $cart_item['quantity'];
                             $wdp_cart_quantity      = $wdp_cart_quantity + 1;
                             $wdp_applicable_ids[]   = $cart_item['data']->get_slug();
@@ -89,11 +89,11 @@ class AWDP_typeCartQuantity
                         array ( new AWDP_Discount(), 'validate_discount_rules' ), 
                         array ( $cart_item, $rule, $rules_to_validate, $cart_item, true ) 
                     );
-                    $onSale = $rule['disable_on_sale'] ? ( $cart_item['data']->get_sale_price() == '' ) : true;
+                    $onSale = ! empty( $rule['disable_on_sale'] ) ? ! $cart_item['data']->is_on_sale( 'edit' ) : true; // Same on-sale test as the per-product check (a scheduled sale is not on sale yet)
                     if ( $validate && $onSale ) {
                         $product_data           = $cart_item['data']->get_data();
                         // $wdp_cart_totals        = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                        $wdp_cart_totals        = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                        $wdp_cart_totals        = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                         $wdp_cart_items         = $wdp_cart_items + $cart_item['quantity']; 
                         $wdp_cart_quantity      = $wdp_cart_quantity + 1;
                         $wdp_applicable_ids[]   = $cart_item['data']->get_slug();

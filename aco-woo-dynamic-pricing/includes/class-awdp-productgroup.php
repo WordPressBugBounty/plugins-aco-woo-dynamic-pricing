@@ -15,7 +15,7 @@ class AWDP_productGroup
 
         if ( $rules != false && sizeof ( $rules ) >= 1 ) { 
 
-            $prod_ID            = $product->get_data()['slug'];
+            $prod_ID            = $product->get_slug( 'edit' );
             $variationCheck     = $product->is_type( 'variable' );
             $variations         = $variationCheck ? $product->get_children() : [];
             $converted_rate     = 1;
@@ -79,7 +79,7 @@ class AWDP_productGroup
 
         if ( $rules != false && sizeof ( $rules ) >= 1 ) { 
 
-            $prod_ID            = $product->get_data()['slug'];
+            $prod_ID            = $product->get_slug( 'edit' );
             $variationCheck     = $product->is_type( 'variable' );
             $variations         = $variationCheck ? $product->get_children() : [];
             $converted_rate     = 1;
@@ -94,7 +94,7 @@ class AWDP_productGroup
             $wdp_cart_quantity  = 0;
             $wdp_cart_totals    = 0;
             $ProductRuleActive  = false;
-            $originalPrice      = $product->get_data()['regular_price'];
+            $originalPrice      = $product->get_regular_price( 'edit' );
             $discountPrice      = null;
             $has_discount       = false;
 
@@ -207,7 +207,7 @@ class AWDP_productGroup
 
         if ( $rules != false && sizeof ( $rules ) >= 1 ) { 
 
-            $prod_ID            = $product->get_data()['slug'];
+            $prod_ID            = $product->get_slug( 'edit' );
             $variationCheck     = $product->is_type( 'variable' );
             $variations         = $variationCheck ? $product->get_children() : [];
             $converted_rate     = 1;

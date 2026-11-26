@@ -8,6 +8,21 @@
 class AWDP_viewProductPrice
 {
 
+    /**
+     * true: keep the feed price in $feed_price for the caller to store once (product price HTML),
+     * instead of writing it here.
+     *
+     * @var bool
+     */
+    public $defer_feed_save = false;
+
+    /**
+     * Feed price this view set (null = none), when $defer_feed_save is on.
+     *
+     * @var mixed
+     */
+    public $feed_price = null;
+
     public function product_price ( $rules, $price, $item_id, $product, $prodLists, $cartRules, $item_price, $display_price )
     {
 
@@ -22,7 +37,7 @@ class AWDP_viewProductPrice
 
         if ( $rules != false && sizeof ( $rules ) >= 1 ) { 
 
-            $prod_ID            = $product->get_data()['slug'];
+            $prod_ID            = $product->get_slug( 'edit' );
             $variationCheck     = $product->is_type( 'variable' );
             $variations         = $variationCheck ? $product->get_children() : [];
             $converted_rate     = 1;
@@ -150,10 +165,11 @@ class AWDP_viewProductPrice
                         return $item_price;
                     } else {
                         if ( $maxdiscountprice !== $mindiscountprice ) {
-                            $item_price = '<p class="price">';
-                            $item_price .= '<del><span class="woocommerce-Price-amount amount"><span class="woocommerce-Price-currencySymbol">'.wc_format_price_range( $strike_min, $strike_max ).'</del> <ins><span class="woocommerce-Price-amount amount"><span class="woocommerce-Price-currencySymbol">'.wc_format_price_range( $mindiscountprice, $maxdiscountprice ).'</ins>';
+                            // No wrapper: WooCommerce already prints this inside <p class="price"> (product
+                            // page) or <span class="price"> (loop). The old markup nested a second
+                            // <p class="price"> and left two <span> tags unclosed.
+                            $item_price = '<del>'.wc_format_price_range( $strike_min, $strike_max ).'</del> <ins>'.wc_format_price_range( $mindiscountprice, $maxdiscountprice ).'</ins>';
                             $item_price .= $suffixText;
-                            $item_price .= '</p>';
                             $FeedPrice  = $maxdiscountprice;
                         }  else if ( $maxdiscountprice == $mindiscountprice && $mindiscountprice < $min_price ) {
                             $item_price = wc_format_sale_price ( $strike_min * $converted_rate, $mindiscountprice * $converted_rate ).$suffixText;
@@ -186,10 +202,10 @@ class AWDP_viewProductPrice
                 * Update Attribute Value 
                 * ver @ 4.4.4
                 */
-                if ( metadata_exists ( 'post', $FeedProdID, AWDP_Feed_Attribute ) ) { 
-                    update_post_meta ( $FeedProdID, AWDP_Feed_Attribute, $FeedPrice );
+                if ( $this->defer_feed_save ) {
+                    $this->feed_price = $FeedPrice;
                 } else {
-                    add_post_meta ( $FeedProdID, AWDP_Feed_Attribute, $FeedPrice );
+                    awdp_update_feed_sale_price( $FeedProdID, $FeedPrice );
                 }
                 // End
 

@@ -10,8 +10,20 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
 {
 
     public function wdpCalculateDiscount ( $cartObject ) {
-        
-        if ( $cartObject ) { 
+
+        // Load each product once for this calculation (fresh every run, off afterwards).
+        $this->owner->rules->product_memo( true );
+        try {
+            return $this->calculate_discount( $cartObject );
+        } finally {
+            $this->owner->rules->product_memo( false );
+        }
+
+    }
+
+    protected function calculate_discount ( $cartObject ) {
+
+        if ( $cartObject ) {
 
             $this->restore_cart_line_base_prices( $cartObject );
             $this->reset_cart_discount_state();
@@ -36,8 +48,8 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             foreach ( $cartContents as $cartContent ) { 
  
                 $prod_ID        = $cartContent['product_id']; 
-                $product        = wc_get_product ( $prod_ID );
-                // $product_slug   = $product->get_data()['slug'];
+                $product        = $this->owner->rules->get_product ( $prod_ID );
+                // $product_slug   = $product->get_slug( 'edit' );
                 $product_slug   = $cartContent['data']->get_slug();
                 $quantity       = $cartContent['quantity'];
                 $variationID    = $cartContent['variation_id'];
@@ -47,6 +59,11 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
                 // Changing Product Slug to cart key - addons compatibility
                 $cartKey        = $cartContent['key'];
                 
+                // Items without a numeric price (e.g. customer-defined gift card amounts) can't be discounted.
+                if ( ! $this->cart_item_has_numeric_price( $cartContent ) ) {
+                    continue;
+                }
+
                 // Get Cart Price
                 $cartItemPrice  = $cartContent['data']->get_price();
 
@@ -63,7 +80,11 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
                 */
                 $this->owner->converted_rate   = $this->owner->utilities->get_con_unit($product, $cartContent['data']->get_price());
 
-                foreach ( $this->owner->discount_rules as $k => $rule ) { 
+                foreach ( $this->owner->discount_rules as $k => $rule ) {
+
+                    // Fresh per rule: a rule type no calculator handles used to re-apply the previous
+                    // rule's $result (its discount was recorded twice, doubling "You saved").
+                    $result = [];
 
                     // Disable Discount for Deposit Items
                     $depositCheck       = get_post_meta($rule['id'], 'deposit_check', true) ? get_post_meta($rule['id'], 'deposit_check', true) : 0; 
@@ -101,8 +122,16 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
                     // $price              = !empty ($this->owner->wdp_discounted_price) ? ( ( array_key_exists ( $cartKey, $this->owner->wdp_discounted_price ) && $this->owner->wdp_discounted_price[$cartKey] != '' ) ? wc_remove_number_precision ( $this->owner->wdp_discounted_price[$cartKey] ) : $cartContent['data']->get_price() ) : $cartContent['data']->get_price();
                     $price              = !empty ($this->owner->wdp_discounted_price) ? ( ( array_key_exists ( $cartKey, $this->owner->wdp_discounted_price ) && $this->owner->wdp_discounted_price[$cartKey] != '' ) ? wc_remove_number_precision ( $this->owner->wdp_discounted_price[$cartKey] ) : $cartItemPrice ) : $cartItemPrice;
 
-                    $discVariable       = $this->owner->discounts[$rule['id']]; 
+                    $discVariable       = $this->owner->discounts[$rule['id']];
                     $prodLists          = $this->owner->product_lists;
+
+                    // Product-price rules stack like on the product page: each works on the price left by
+                    // the rules before it ($price), minus the WCPA add-on part excluded from discounts.
+                    // $dispPrice is set once from the original price, so with it every rule restarted from
+                    // the original and only the last one counted (100 -> 10% -> -5 charged 95, shown 85).
+                    // For the first rule this equals $dispPrice, so single-rule lines are unchanged.
+                    // Quantity tiers use it too, so the cart charges the tier price the pricing table shows.
+                    $stackedDispPrice   = is_numeric( $dispPrice ) ? max( 0, (float) $price - max( 0, (float) $cartItemPrice - (float) $dispPrice ) ) : $dispPrice;
 
                     // Disable Double Discount
                     if ( array_key_exists ( 'discounts', $this->owner->discounts[$rule['id']] ) && array_key_exists ( $cartKey, $this->owner->discounts[$rule['id']]['discounts'] ) ) {
@@ -112,13 +141,13 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
                     // Discount Types
                     if ( 'percent_product_price' == $rule['type'] )
                         $result = call_user_func_array ( 
-                            array ( new AWDP_typeProductPrice(), 'apply_discount_percent_product_price' ), 
-                            array ( $rule, $product, $price, $quantity, $discVariable, $cartContent, $disc_prod_ID, $prodLists, $dispPrice, $couponStatus ) 
+                            array ( new AWDP_typeProductPrice(), 'apply_discount_percent_product_price' ),
+                            array ( $rule, $product, $price, $quantity, $discVariable, $cartContent, $disc_prod_ID, $prodLists, $stackedDispPrice, $couponStatus )
                         );
                     else if ( 'fixed_product_price' == $rule['type'] )
                         $result = call_user_func_array ( 
-                            array ( new AWDP_typeProductPrice(), 'apply_discount_fixed_product_price' ), 
-                            array ( $rule, $product, $price, $quantity, $discVariable, $cartContent, $disc_prod_ID, $prodLists, $dispPrice, $couponStatus ) 
+                            array ( new AWDP_typeProductPrice(), 'apply_discount_fixed_product_price' ),
+                            array ( $rule, $product, $price, $quantity, $discVariable, $cartContent, $disc_prod_ID, $prodLists, $stackedDispPrice, $couponStatus )
                         );
                     else if ( 'percent_total_amount' == $rule['type'] )
                         $result = call_user_func_array ( 
@@ -133,7 +162,7 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
                     else if ( 'cart_quantity' == $rule['type'] )
                         $result = call_user_func_array ( 
                             array ( new AWDP_typeCartQuantity(), 'apply_discount_cart_quantity' ), 
-                            array ( $rule, $product, $price, $quantity, $discVariable, $prodLists, $cartContents, $cartContent, $disc_prod_ID, $dispPrice, $couponStatus ) 
+                            array ( $rule, $product, $price, $quantity, $discVariable, $prodLists, $cartContents, $cartContent, $disc_prod_ID, $stackedDispPrice, $couponStatus )
                         );
 
 
@@ -179,6 +208,11 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
     public function cart_discount_items ( $item_price, $cart_item )
     {
 
+        // Leave the price HTML of items without a numeric price untouched.
+        if ( ! $this->cart_item_has_numeric_price( $cart_item ) ) {
+            return $item_price;
+        }
+
         if ( $this->cart_item_uses_line_price( $cart_item ) ) {
             return $this->format_line_discounted_unit_price_html( $cart_item, $item_price );
         }
@@ -222,7 +256,7 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         $price              = $priceIncTax ? $priceIncTax : $cartPrice; // commenting $discPrices - fix - cart price mismatch when multiples rules are applied
         
         // $price          = '';
-        // $product_slug   = $product->get_data()['slug'];
+        // $product_slug   = $product->get_slug( 'edit' );
         $product_slug       = $cart_item['data']->get_slug();
         $prodLists          = $this->owner->product_lists;
         $variations         = $this->owner->variations;
@@ -352,7 +386,12 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
     // Sub Total Calculations
 
     public function wdpCartLoop ( $wc, $cart_item, $cart_item_key )
-    { 
+    {
+
+        // Leave the subtotal HTML of items without a numeric price untouched.
+        if ( ! $this->cart_item_has_numeric_price( $cart_item ) ) {
+            return $wc;
+        }
 
         if ( $this->cart_item_uses_line_price( $cart_item ) ) {
             $line_subtotal_html = $this->format_line_item_subtotal_html( $cart_item, $wc );
@@ -504,7 +543,7 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
 
         $latest_price = '';
         $excluding_tax = get_option('woocommerce_tax_display_shop');
-        $cur_price = $price ? $price : $item->get_data()['price'];
+        $cur_price = $price ? $price : $item->get_price( 'edit' );
         if ($excluding_tax == 'incl') {
             $price = $this->owner->utilities->wdp_price_including_tax( $item, $cur_price, array(
                 'price' => $cur_price,
@@ -585,7 +624,7 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
     public function get_discounted_price_in_cents($item, $include_tax = true, $sequential = false)
     {
 
-        $product_actual_price = $item->get_data()['price'];
+        $product_actual_price = $item->get_price( 'edit' );
         $excluding_tax = get_option('woocommerce_tax_display_shop');
         if ($include_tax && $excluding_tax == 'incl') {
             $price = $this->owner->utilities->wdp_price_including_tax( $item, $product_actual_price, array (
@@ -995,6 +1034,20 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
     protected function cart_item_uses_line_price($cart_item)
     {
         return isset($cart_item['awdp_price_before_discount']);
+    }
+
+    /**
+     * Whether the cart line has a numeric unit price that can be discounted.
+     *
+     * Products with a customer-defined amount (e.g. WebToffee gift cards) can
+     * carry an empty price, and PHP 8 throws a TypeError on arithmetic with ''.
+     *
+     * @param array $cart_item Cart line.
+     * @return bool
+     */
+    protected function cart_item_has_numeric_price($cart_item)
+    {
+        return isset($cart_item['data']) && is_object($cart_item['data']) && is_numeric($cart_item['data']->get_price());
     }
 
 

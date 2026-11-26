@@ -80,9 +80,9 @@ class AWDP_Discount_Coupon extends AWDP_Discount_Module
             $discountItemsActPriceIDS   = []; // @4.5.0
 
             foreach ($cart_contents as $cart_content) {
-                $prod_QNT[$cart_content['data']->get_data()['slug']]    = $cart_content['quantity'];
-                $ct_total_new                                           = $ct_total_new + ($cart_content['data']->get_price() * $cart_content['quantity']);
-                $ct_cart_price_array[]                                  = array ( 'id' => $cart_content['data']->get_slug(), 'price' => ( $cart_content['data']->get_price() * $cart_content['quantity'] ) ); 
+                $prod_QNT[$cart_content['data']->get_slug( 'edit' )]    = $cart_content['quantity'];
+                $ct_total_new                                           = $ct_total_new + ((float) $cart_content['data']->get_price() * $cart_content['quantity']);
+                $ct_cart_price_array[]                                  = array ( 'id' => $cart_content['data']->get_slug(), 'price' => ( (float) $cart_content['data']->get_price() * $cart_content['quantity'] ) ); 
                 // if ( $cart_content['variation_id'] == 0 ) { 
                 //     $cart_item_price[$cart_content['product_id']]   = $cart_content['data']->get_price();
                 // } else {
@@ -135,7 +135,7 @@ class AWDP_Discount_Coupon extends AWDP_Discount_Module
                 
                 $coupon_array = array(
                     'code'                          => mb_strtolower($label, 'UTF-8'),
-                    'id'                            => 99999999 + rand(1000, 9999),
+                    'id'                            => 99999999 + 1000 + ( absint( crc32( mb_strtolower( $label, 'UTF-8' ) ) ) % 9000 ), // Same range as before, but stable per code (was random on every load)
                     'amount'                        => $total,
                     'individual_use'                => false,
                     'product_ids'                   => $prod_IDs,

@@ -94,10 +94,8 @@ class AWDP_Backend
 
         register_activation_hook($this->file, array($this, 'install'));
         // register_deactivation_hook($this->file, array($this, 'deactivation'));
-        add_action('save_post', array($this, 'delete_transient'), 1);
-        add_action('edited_term', array($this, 'delete_transient'));
-        add_action('delete_term', array($this, 'delete_transient'));
-        add_action('created_term', array($this, 'delete_transient'));
+        // Product list cache invalidation now lives in AWDP_Free_List_Cache (registered in every
+        // context from awdp_init); these admin-only hooks also passed term IDs as post IDs.
 
         add_action('admin_menu', array($this, 'register_root_page'));
 
@@ -115,7 +113,45 @@ class AWDP_Backend
 
         //Body Class
         add_filter( 'admin_body_class', array($this, 'wdp_admin_class' ));
-        
+
+        // A real coupon whose code equals the discount label is replaced by the virtual coupon.
+        add_action( 'admin_notices', array( $this, 'coupon_code_conflict_notice' ) );
+
+    }
+
+    /**
+     * Warn on this plugin's screens and the coupon screens when a published WooCommerce coupon
+     * uses the discount label as its code: while Dynamic Pricing discounts apply, that code
+     * resolves to the virtual discount coupon instead of the real one.
+     */
+    public function coupon_code_conflict_notice()
+    {
+        if ( ! function_exists( 'wc_get_coupon_id_by_code' ) || ! current_user_can( awdp_free_manage_capability() ) ) {
+            return;
+        }
+
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        if ( ! $screen || ( strpos( $screen->id, 'awdp_' ) === false && ! in_array( $screen->id, array( 'edit-shop_coupon', 'shop_coupon' ), true ) ) ) {
+            return;
+        }
+
+        $code = wc_format_coupon_code( awdp_get_virtual_coupon_code() );
+        if ( '' === $code || ! wc_get_coupon_id_by_code( $code ) ) {
+            return;
+        }
+
+        printf(
+            '<div class="notice notice-warning"><p>%s</p></div>',
+            wp_kses(
+                sprintf(
+                    /* translators: 1: coupon code, 2: settings page URL */
+                    __( '<strong>Dynamic Pricing:</strong> the WooCommerce coupon "%1$s" has the same code as the Dynamic Pricing discount label. While cart discounts apply, customers who enter this code get the Dynamic Pricing discount instead of the coupon. Rename the coupon, or change the discount label in <a href="%2$s">Dynamic Pricing settings</a>.', 'aco-woo-dynamic-pricing' ),
+                    esc_html( $code ),
+                    esc_url( admin_url( 'admin.php?page=awdp_ui_settings' ) )
+                ),
+                array( 'strong' => array(), 'a' => array( 'href' => array() ) )
+            )
+        );
     }
 
     /*
@@ -164,7 +200,11 @@ class AWDP_Backend
     public function wdp_admin_class($classes) {
         
         $currentScreen = get_current_screen();
-        $screenID = $currentScreen->id; //
+        $screenID = $currentScreen ? $currentScreen->id : ''; //
+        // Shared class for the four plugin screens; the admin CSS is scoped to it.
+        if ( preg_match( '/(^toplevel|_page)_(awdp_admin_ui|awdp_admin_product_lists|awdp_ui_settings|awdp_ui_help)$/', $screenID ) ) {
+            $classes .= ' awdp-admin-screen';
+        }
         if ( strpos ( $screenID, 'awdp_' ) !== false ) {
             if ( strpos ( $screenID, 'product_lists' ) !== false && strpos ( $classes, 'pricing-rules' ) === false ) {
                 $classes .= ' pricing-rules_page_awdp_admin_product_lists';
@@ -289,15 +329,17 @@ class AWDP_Backend
             $categories = get_terms('product_cat', ['taxonomy' => 'product_cat', 'hide_empty' => false, 'fields' => 'id=>name']);
 
             // Product List
-            $awdpList = get_posts(array('fields' => 'ids', 'numberposts' => -1, 'post_type' => AWDP_PRODUCT_LIST, 'orderby' => 'title', 'order' => 'ASC'));
+            // Full posts in one query each, so titles need no query per item (meta and terms not needed).
+            $awdpList = get_posts(array('numberposts' => -1, 'post_type' => AWDP_PRODUCT_LIST, 'orderby' => 'title', 'order' => 'ASC', 'update_post_meta_cache' => false, 'update_post_term_cache' => false));
+            // Titles are shown as React text: decode texturized entities ("&" arrives as "&#038;").
             $awdpList = array_map(function ($v) {
-                return ['id' => $v, 'name' => get_the_title($v)];
+                return ['id' => $v->ID, 'name' => html_entity_decode(get_the_title($v), ENT_QUOTES, 'UTF-8')];
             }, $awdpList);
 
             // Rules
-            $awdpRules = get_posts ( array ( 'fields' => 'ids', 'numberposts' => -1, 'post_type' => AWDP_POST_TYPE, 'orderby' => 'title', 'order' => 'ASC', 'meta_query' => array ( array ( 'key' => 'discount_status', 'value' => 1 ) ) ) );
+            $awdpRules = get_posts ( array ( 'numberposts' => -1, 'post_type' => AWDP_POST_TYPE, 'orderby' => 'title', 'order' => 'ASC', 'meta_query' => array ( array ( 'key' => 'discount_status', 'value' => 1 ) ), 'update_post_meta_cache' => false, 'update_post_term_cache' => false ) );
             $awdpRules = array_map(function ($v) {
-                return ['id' => $v, 'name' => get_the_title($v)];
+                return ['id' => $v->ID, 'name' => html_entity_decode(get_the_title($v), ENT_QUOTES, 'UTF-8')];
             }, $awdpRules);
 
             // Tags
@@ -339,10 +381,11 @@ class AWDP_Backend
                     )
                 );
 
-                $plugin_rel_path = (dirname($this->file)) . '\languages'; /* Relative to WP_PLUGIN_DIR */
-
+                // No path: WordPress uses the translate.wordpress.org language pack when one is installed,
+                // and otherwise the plugin's languages/ folder (registered by load_plugin_textdomain() in
+                // start.php). The old path used a Windows backslash, so bundled files never loaded on Linux.
                 if ( AWDP_Wordpress_Version >= 5 ) {
-                    wp_set_script_translations(AWDP_TOKEN . '-backend-script', 'aco-woo-dynamic-pricing', $plugin_rel_path);
+                    wp_set_script_translations(AWDP_TOKEN . '-backend-script', 'aco-woo-dynamic-pricing');
                 }
 
             }
@@ -394,14 +437,12 @@ class AWDP_Backend
         update_option($this->_token . '_version', $this->_version);
     }
 
+    /**
+     * Kept for callers outside this class; clears the product list cache.
+     */
     public function delete_transient($arg = false)
     {
-        if ($arg) {
-            in_array(get_post_type($arg), ['product', AWDP_POST_TYPE, AWDP_PRODUCT_LIST]) && delete_transient(AWDP_PRODUCTS_TRANSIENT_KEY);
-        } else {
-            delete_transient(AWDP_PRODUCTS_TRANSIENT_KEY);
-        }
-
+        AWDP_Free_List_Cache::flush();
     }
 
 }

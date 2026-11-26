@@ -1,22 +1,27 @@
 <wpml-config>
+    <!--
+        Text settings shown on the storefront (WPML String Translation > Admin texts).
+        awdp_fee_label is left out on purpose: it is also the code of the cart discount coupon,
+        and a per-language code would drop that coupon when the shopper switches language.
+        Table texts saved per language in the plugin settings (awdp_settings_lang_options) still win.
+    -->
     <admin-texts>
-        <key name="woocommerce_msrp_description"></key>
+        <key name="awdp_pc_title"/>
+        <key name="awdp_pc_label"/>
+        <key name="awdp_qn_label"/>
+        <key name="awdp_new_label"/>
+        <key name="awdp_discount_message"/>
+        <key name="awdp_table_value_text"/>
+        <key name="awdp_discount_description"/>
+        <key name="awdp_discount_item_description"/>
     </admin-texts>
     <custom-fields>
-        <custom-field action="translate">awdp_pc_title</custom-field>
-        <custom-field action="translate">awdp_pc_label</custom-field>
-        <custom-field action="translate">awdp_qn_label</custom-field>
-        <custom-field action="translate">awdp_new_label</custom-field>
-        <custom-field action="translate">awdp_fee_label</custom-field>
-        <custom-field action="translate">awdp_discount_message</custom-field>
-        <custom-field action="translate">awdp_table_value_text</custom-field>
-        <custom-field action="translate">awdp_table_value_notext</custom-field>
-        <custom-field action="translate">awdp_discount_description</custom-field>
-        <custom-field action="translate">awdp_discount_item_description</custom-field>
+        <!-- Feed sale price: same value for every translation of a product. -->
         <custom-field action="copy">acowdp_sale_price</custom-field>
     </custom-fields>
     <custom-types>
-        <custom-type translate="0">acoplw_badges</custom-type>
-        <custom-type translate="0">acoplw_prod_list</custom-type>
+        <!-- Rules and product lists are settings, not content: one copy for all languages. -->
+        <custom-type translate="0">awdp_pt_rules</custom-type>
+        <custom-type translate="0">awdp_pt_products</custom-type>
     </custom-types>
 </wpml-config>

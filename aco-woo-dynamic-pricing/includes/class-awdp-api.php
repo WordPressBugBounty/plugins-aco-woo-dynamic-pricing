@@ -77,6 +77,11 @@ class AWDP_Api
                 'callback' => array($this, 'product_list'),
                 'permission_callback' => array($this, 'get_permission')
             ));
+            register_rest_route('awdp/v1', '/productlist/count', array(
+                'methods' => 'GET',
+                'callback' => array($this, 'product_list_counts'),
+                'permission_callback' => array($this, 'get_permission')
+            ));
             register_rest_route('awdp/v1', '/productlist/(?P<id>\d+)', array(
                 'methods' => 'GET',
                 'callback' => array($this, 'product_list'),
@@ -97,12 +102,6 @@ class AWDP_Api
             register_rest_route('awdp/v1', '/awdp_settings/(?P<id>\d+)', array(
                 'methods' => 'GET',
                 'callback' => array($this, 'awdp_settings'),
-                'permission_callback' => array($this, 'get_permission')
-            ));
-
-            register_rest_route('awdp/v1', '/awdp_help/', array(
-                'methods' => 'POST',
-                'callback' => array($this, 'awdp_help'),
                 'permission_callback' => array($this, 'get_permission')
             ));
 
@@ -240,34 +239,8 @@ class AWDP_Api
             'ship_method'           => __('Shipping method', 'aco-woo-dynamic-pricing')
         );
 
-        $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-        $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+        $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
         $order_index    = 0;
-
-        if ( $wp_tz ) {
-
-            $timezone   = new DateTimeZone( wp_timezone_string() );
-            $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-        } else {
-
-            // Get wordpress timezone settings
-            $gmt_offset         = get_option('gmt_offset');
-            $timezone_string    = get_option('timezone_string');
-            if( $timezone_string ) { 
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-            } else { 
-                $min    = 60 * get_option('gmt_offset'); 
-                $sign   = $min < 0 ? "-" : "+";
-                $absmin = abs($min); 
-                $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-            }
-            // Converting to UTC+000 (moment isoString timezone)
-            $datenow->setTimezone(new DateTimeZone('+000'));
-            $datenow    = $datenow->format('Y-m-d H:i:s');
-
-        }
 
         foreach ($all_listings as $listID) {
 
@@ -295,6 +268,7 @@ class AWDP_Api
                 'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                 'discount_status'   => get_post_meta($listID, 'discount_status', true),
                 'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                 'discount_type'     => get_post_meta($listID, 'discount_type', true),
                 'discount_value'    => ( get_post_meta($listID, 'discount_type', true) == 'percent_product_price' || get_post_meta($listID, 'discount_type', true) == 'fixed_product_price' || get_post_meta($listID, 'discount_type', true) == 'percent_total_amount' || get_post_meta($listID, 'discount_type', true) == 'fixed_cart_amount' ) ? get_post_meta($listID, 'discount_value', true) : '' ,
                 'discount_date'     => get_the_date('d M Y', $listID),
@@ -334,34 +308,8 @@ class AWDP_Api
         }
         // End index change
 
-        $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-        $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+        $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
         $order_index    = 0;
-
-        if ( $wp_tz ) {
-
-            $timezone   = new DateTimeZone( wp_timezone_string() );
-            $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-        } else {
-
-            // Get wordpress timezone settings
-            $gmt_offset         = get_option('gmt_offset');
-            $timezone_string    = get_option('timezone_string');
-            if( $timezone_string ) { 
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-            } else { 
-                $min    = 60 * get_option('gmt_offset'); 
-                $sign   = $min < 0 ? "-" : "+";
-                $absmin = abs($min); 
-                $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-            }
-            // Converting to UTC+000 (moment isoString timezone)
-            $datenow->setTimezone(new DateTimeZone('+000'));
-            $datenow    = $datenow->format('Y-m-d H:i:s');
-
-        }
         
         // Listing discounts based on priority
         $result         = array();
@@ -400,6 +348,7 @@ class AWDP_Api
                 'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                 'discount_status'   => get_post_meta($listID, 'discount_status', true),
                 'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                 'discount_type'     => get_post_meta($listID, 'discount_type', true),
                 'discount_value'    => get_post_meta($listID, 'discount_type', true) != 'cart_quantity' ? get_post_meta($listID, 'discount_value', true) : '',
                 'discount_date'     => get_the_date('d M Y', $listID),
@@ -420,34 +369,8 @@ class AWDP_Api
         $type           = $data['type'];
         $firstChange    = false;
 
-        $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-        $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+        $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
         $order_index    = 0;
-
-        if ( $wp_tz ) {
-
-            $timezone   = new DateTimeZone( wp_timezone_string() );
-            $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-        } else {
-
-            // Get wordpress timezone settings
-            $gmt_offset         = get_option('gmt_offset');
-            $timezone_string    = get_option('timezone_string');
-            if( $timezone_string ) { 
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-            } else { 
-                $min    = 60 * get_option('gmt_offset'); 
-                $sign   = $min < 0 ? "-" : "+";
-                $absmin = abs($min); 
-                $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-            }
-            // Converting to UTC+000 (moment isoString timezone)
-            $datenow->setTimezone(new DateTimeZone('+000'));
-            $datenow    = $datenow->format('Y-m-d H:i:s');
-
-        }
         
         // Listing discounts based on priority
         $result         = array();
@@ -504,6 +427,7 @@ class AWDP_Api
                 'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                 'discount_status'   => get_post_meta($listID, 'discount_status', true),
                 'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                 'discount_type'     => get_post_meta($listID, 'discount_type', true),
                 'discount_value'    => get_post_meta($listID, 'discount_type', true) != 'cart_quantity' ? get_post_meta($listID, 'discount_value', true) : '',
                 'discount_date'     => get_the_date('d M Y', $listID),
@@ -531,34 +455,8 @@ class AWDP_Api
 
             update_post_meta($id, 'discount_status', $wdp_status);
 
-            $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-            $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+            $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
             $order_index    = 0;
-
-            if ( $wp_tz ) {
-
-                $timezone   = new DateTimeZone( wp_timezone_string() );
-                $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-            } else {
-
-                // Get wordpress timezone settings
-                $gmt_offset         = get_option('gmt_offset');
-                $timezone_string    = get_option('timezone_string');
-                if( $timezone_string ) { 
-                    $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-                } else { 
-                    $min    = 60 * get_option('gmt_offset'); 
-                    $sign   = $min < 0 ? "-" : "+";
-                    $absmin = abs($min); 
-                    $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                    $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-                }
-                // Converting to UTC+000 (moment isoString timezone)
-                $datenow->setTimezone(new DateTimeZone('+000'));
-                $datenow    = $datenow->format('Y-m-d H:i:s');
-
-            }
 
             // $all_listings = get_posts(array('fields' => 'ids','posts_per_page' => -1, 'post_type' => AWDP_POST_TYPE));
             // Listing discounts based on priority
@@ -598,6 +496,7 @@ class AWDP_Api
                     'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                     'discount_status'   => get_post_meta($listID, 'discount_status', true),
                     'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                    'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                     'discount_type'     => get_post_meta($listID, 'discount_type', true),
                     'discount_value'    => get_post_meta($listID, 'discount_type', true) != 'cart_quantity' ? get_post_meta($listID, 'discount_value', true) : '',
                     'discount_date'     => get_the_date('d M Y', $listID),
@@ -640,34 +539,8 @@ class AWDP_Api
             }   
         }
         
-        $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-        $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+        $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
         $order_index    = 0;
-
-        if ( $wp_tz ) {
-
-            $timezone   = new DateTimeZone( wp_timezone_string() );
-            $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-        } else {
-
-            // Get wordpress timezone settings
-            $gmt_offset         = get_option('gmt_offset');
-            $timezone_string    = get_option('timezone_string');
-            if( $timezone_string ) { 
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-            } else { 
-                $min    = 60 * get_option('gmt_offset'); 
-                $sign   = $min < 0 ? "-" : "+";
-                $absmin = abs($min); 
-                $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-            }
-            // Converting to UTC+000 (moment isoString timezone)
-            $datenow->setTimezone(new DateTimeZone('+000'));
-            $datenow    = $datenow->format('Y-m-d H:i:s');
-
-        }
 
         // $all_listings = get_posts(array('fields' => 'ids','posts_per_page' => -1, 'post_type' => AWDP_POST_TYPE));
         // Listing discounts based on priority
@@ -725,6 +598,7 @@ class AWDP_Api
                 'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                 'discount_status'   => get_post_meta($listID, 'discount_status', true),
                 'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                 'discount_type'     => get_post_meta($listID, 'discount_type', true),
                 'discount_value'    => get_post_meta($listID, 'discount_type', true) != 'cart_quantity' ? get_post_meta($listID, 'discount_value', true) : '',
                 'discount_date'     => get_the_date('d M Y', $listID),
@@ -907,7 +781,19 @@ class AWDP_Api
                 else
                     update_option('awdp_settings_lang_options', $langSettings);
 
-            } 
+                // The translatable texts above belong to this language only: keep the default-language
+                // texts as they are, so a save in a second language does not show its texts on default pages.
+                $pricing_title              = get_option('awdp_pc_title', '');
+                $pricing_price_label        = get_option('awdp_pc_label', '');
+                $pricing_quantity_label     = get_option('awdp_qn_label', '');
+                $pricing_new_label          = get_option('awdp_new_label', '');
+                $tablevaluetext             = get_option('awdp_table_value_text', '');
+                $disdescription             = get_option('awdp_discount_description', '');
+                $disitemdescription         = get_option('awdp_discount_item_description', '');
+                // Array options are merged below, so leaving the key out keeps the saved default text.
+                unset ( $disc_desc_config['dismessage'], $custom_message_settings['custom_message'] );
+
+            }
             /*End*/
 
             if ( false === get_option('awdp_pc_title') )
@@ -1147,13 +1033,6 @@ class AWDP_Api
         return new WP_REST_Response($result, 200);
     }
 
-    function awdp_help()
-    {
-
-        
-
-    }
-
     function post_rule($data)
     {
         $this->delete_transient();
@@ -1191,6 +1070,23 @@ class AWDP_Api
             return new WP_Error( 'rest_rule_not_found', __( 'Rule not found or is invalid.', 'aco-woo-dynamic-pricing' ), array( 'status' => 404 ) );
         }
 
+        // Same check as the rule editor: no two published rules share a priority.
+        $priority = ( isset( $data['priority'] ) && is_scalar( $data['priority'] ) ) ? trim( (string) $data['priority'] ) : '';
+        if ( '' !== $priority && is_numeric( $priority ) ) {
+            $suggested = $this->priority_conflict( (int) $priority, empty( $data['id'] ) ? 0 : (int) $data['id'] );
+            if ( $suggested ) {
+                return new WP_Error(
+                    'rest_rule_priority_taken',
+                    sprintf(
+                        /* translators: %d: suggested priority */
+                        __( 'Priority already exists for another rule. Please choose a unique priority. (Suggested next priority: %d)', 'aco-woo-dynamic-pricing' ),
+                        $suggested
+                    ),
+                    array( 'status' => 400 )
+                );
+            }
+        }
+
         if ($data['id']) {
             $my_post = array(
                 'ID'            => $data['id'],
@@ -1214,9 +1110,40 @@ class AWDP_Api
         }
     }
 
+    /**
+     * Whether another published rule already uses this priority (compared as integers, like the editor).
+     *
+     * @param int $priority Requested priority.
+     * @param int $rule_id  Rule being saved (0 for a new rule).
+     * @return int 0 when free, otherwise the suggested next priority (highest + 1).
+     */
+    protected function priority_conflict( $priority, $rule_id )
+    {
+        global $wpdb;
+
+        $rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT p.ID, m.meta_value FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = 'discount_priority'
+            WHERE p.post_type = %s AND p.post_status = 'publish'",
+            AWDP_POST_TYPE
+        ) );
+
+        $taken = false;
+        $max   = 0;
+        foreach ( $rows as $row ) {
+            $value = (int) $row->meta_value;
+            $max   = max( $max, $value );
+            if ( (int) $row->ID !== (int) $rule_id && $value === (int) $priority && is_numeric( trim( (string) $row->meta_value ) ) ) {
+                $taken = true;
+            }
+        }
+
+        return $taken ? $max + 1 : 0;
+    }
+
     public function delete_transient()
     {
-        delete_transient(AWDP_PRODUCTS_TRANSIENT_KEY);
+        AWDP_Free_List_Cache::flush();
     }
 
     function rule_update_meta($data, $id)
@@ -1273,8 +1200,10 @@ class AWDP_Api
         foreach($schedules as $schedule){ 
             // Start Date
             if( !empty($schedule['start_date']) ){
-                $start_date = $schedule['start_date'];
-                $start_date = date("Y-m-d H:i:s", strtotime($start_date));
+                $start_date = awdp_free_schedule_date_to_store( $schedule['start_date'] );
+                if ( '' === $start_date && is_string( $schedule['start_date'] ) ) { // Unreadable: stored as before
+                    $start_date = date("Y-m-d H:i:s", strtotime($schedule['start_date']));
+                }
                 if( ( strtotime(get_post_meta($id, 'discount_start_date', true)) > strtotime($start_date) ) || $key == 0 ) {
                     update_post_meta($id, 'discount_start_date', $start_date);
                 } 
@@ -1283,9 +1212,8 @@ class AWDP_Api
             }
             // End Date — empty means unlimited / no expiry
             if( !empty($schedule['end_date']) ){
-                $end_timestamp = strtotime($schedule['end_date']);
-                if ( $end_timestamp ) {
-                    $end_date = date("Y-m-d H:i:s", $end_timestamp);
+                $end_date = awdp_free_schedule_date_to_store( $schedule['end_date'] );
+                if ( '' !== $end_date ) {
                     if ( $latest_end === '' || strtotime($end_date) > strtotime($latest_end) ) {
                         $latest_end = $end_date;
                     }
@@ -1370,7 +1298,7 @@ class AWDP_Api
             // Scheduling dates
             $schedules = array();
             if(get_post_meta($discount_rule->ID, 'discount_schedules', true)){
-                $stored_schedules = unserialize(get_post_meta($discount_rule->ID, 'discount_schedules', true));
+                $stored_schedules = unserialize(get_post_meta($discount_rule->ID, 'discount_schedules', true), array( 'allowed_classes' => false ) );
                 if ( is_array($stored_schedules) ) {
                     $schedules = $stored_schedules;
                 }
@@ -1393,14 +1321,7 @@ class AWDP_Api
             * Wordpress Time Zone Settings
             * @ Ver 4.0.8
             */
-            $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-            $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
-            if ( $wp_tz ) {
-                $timezone = new DateTimeZone( wp_timezone_string() );
-                $schd_time = wp_date("F d, Y H:i", null, $timezone );
-            } else {
-                $schd_time = gmdate('F d, Y H:i');
-            }
+            $schd_time      = awdp_free_schedule_now( "F d, Y H:i" ); // Shown in the editor as the current schedule time
             /**/
 
             $customPL           = get_post_meta($discount_rule->ID, 'custom_product_list', true) ? get_post_meta($discount_rule->ID, 'custom_product_list', true) : [];
@@ -1425,14 +1346,14 @@ class AWDP_Api
                     } 
                     if( $taxvalues != '' ) { 
                         $safe_taxvalues = implode( ',', array_map( 'intval', explode( ',', $taxvalues ) ) );
-                        $defaultTax = $wpdb->get_results( "SELECT DISTINCT cat.term_id as value, cat.name as label FROM {$wpdb->prefix}terms cat LEFT JOIN {$wpdb->prefix}term_taxonomy cattax ON cat.term_id = cattax.term_id WHERE cattax.term_id IN (" . $safe_taxvalues . ")" ); 
+                        $defaultTax = $wpdb->get_results( "SELECT DISTINCT cat.term_id as value, cat.name as label FROM {$wpdb->prefix}terms cat LEFT JOIN {$wpdb->prefix}term_taxonomy cattax ON cat.term_id = cattax.term_id WHERE cattax.term_id IN (" . $safe_taxvalues . ")" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- IDs cast with intval just above 
                         foreach ( $defaultTax as $dtax ) {
                             $dtax->label = html_entity_decode ( $dtax->label );
                         }
                     } 
                     if( $prodvalues != '' ) { 
                         $safe_prodvalues = implode( ',', array_map( 'intval', explode( ',', $prodvalues ) ) );
-                        $defaultProducts = $wpdb->get_results( "SELECT DISTINCT ID as value, post_title as label FROM {$wpdb->prefix}posts WHERE ID IN (" . $safe_prodvalues . ")" );
+                        $defaultProducts = $wpdb->get_results( "SELECT DISTINCT ID as value, post_title as label FROM {$wpdb->prefix}posts WHERE ID IN (" . $safe_prodvalues . ")" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- IDs cast with intval just above
                         foreach ( $defaultProducts as $dprod ) { 
                             $status = get_post_status ( $dprod->value );
                             if ( $status === 'draft' ) {
@@ -1465,7 +1386,7 @@ class AWDP_Api
                 'end_date'              => get_post_meta($discount_rule->ID, 'discount_end_date', true),
                 'start_time'            => date('Y-m-d H:i:s', strtotime(get_post_meta($discount_rule->ID, 'discount_start_time', true))),
                 'end_time'              => date('Y-m-d H:i:s', strtotime(get_post_meta($discount_rule->ID, 'discount_end_time', true))),
-                'discount_schedule_days' => unserialize(get_post_meta($discount_rule->ID, 'discount_schedule_days', true)),
+                'discount_schedule_days' => unserialize(get_post_meta($discount_rule->ID, 'discount_schedule_days', true), array( 'allowed_classes' => false ) ),
 
                 'product_list'          => $PListID,
                 'select_productlist'    => $select_array,
@@ -1474,9 +1395,9 @@ class AWDP_Api
                 'table_layout'          => get_post_meta($discount_rule->ID, 'discount_table_layout', true),
                 'disc_calc_type'        => get_post_meta($discount_rule->ID, 'discount_calc_type', true),
                 
-                'quantityranges'        => unserialize(get_post_meta($discount_rule->ID, 'discount_quantityranges', true)),
+                'quantityranges'        => unserialize(get_post_meta($discount_rule->ID, 'discount_quantityranges', true), array( 'allowed_classes' => false ) ),
                 'quantity_variation_check' => get_post_meta($discount_rule->ID, 'discount_variation_check', true),
-                'cartamount'            => unserialize(get_post_meta($discount_rule->ID, 'discount_cartamount', true)),
+                'cartamount'            => unserialize(get_post_meta($discount_rule->ID, 'discount_cartamount', true), array( 'allowed_classes' => false ) ),
                 'quantity_type'         => get_post_meta($discount_rule->ID, 'discount_quantity_type', true),
                 'schedule_weekday'      => get_post_meta($discount_rule->ID, 'discount_schedule_weekday', true),
                 'schedules'             => $schedules,
@@ -1490,7 +1411,7 @@ class AWDP_Api
                 'usage_limit'           => array_key_exists ( 'usage_limit', $discount_config ) ? $discount_config['usage_limit'] : '',
                 'sequentially'          => array_key_exists ( 'sequentially', $discount_config ) ? $discount_config['sequentially'] : '',
                 'show_in_loop'          => array_key_exists ( 'show_in_loop', $discount_config ) ? $discount_config['show_in_loop'] : '',
-                'rules'                 => array_key_exists ( 'rules', $discount_config ) ? array_values(array_filter(unserialize(base64_decode($discount_config['rules'])))) : '', // remove empty values
+                'rules'                 => array_key_exists ( 'rules', $discount_config ) ? array_values(array_filter(unserialize(base64_decode($discount_config['rules']), array( 'allowed_classes' => false ) ))) : '', // remove empty values
 
                 'dynamic_value'         => get_post_meta($discount_rule->ID, 'dynamic_value', true),
                 
@@ -1507,34 +1428,8 @@ class AWDP_Api
             return new WP_REST_Response($result, 200);
         }
 
-        $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-        $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
+        $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
         $order_index    = 0;
-
-        if ( $wp_tz ) {
-
-            $timezone   = new DateTimeZone( wp_timezone_string() );
-            $datenow    = wp_date("Y-m-d H:i:s", null, $timezone );
-
-        } else {
-
-            // Get wordpress timezone settings
-            $gmt_offset         = get_option('gmt_offset');
-            $timezone_string    = get_option('timezone_string');
-            if( $timezone_string ) { 
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-            } else { 
-                $min    = 60 * get_option('gmt_offset'); 
-                $sign   = $min < 0 ? "-" : "+";
-                $absmin = abs($min); 
-                $tz     = sprintf("%s%02d%02d", $sign, $absmin/60, $absmin%60);  
-                $datenow = new DateTime(current_time('mysql'), new DateTimeZone($tz)); 
-            }
-            // Converting to UTC+000 (moment isoString timezone)
-            $datenow->setTimezone(new DateTimeZone('+000'));
-            $datenow    = $datenow->format('Y-m-d H:i:s');
-
-        }
 
         // $all_listings = get_posts(array('fields' => 'ids','posts_per_page' => -1, 'post_type' => AWDP_POST_TYPE));
         // Listing discounts based on priority
@@ -1586,6 +1481,7 @@ class AWDP_Api
                 'discount_title'    => html_entity_decode ( get_the_title ( $listID ) ),
                 'discount_status'   => get_post_meta($listID, 'discount_status', true),
                 'discount_schedule' => $discount_schedule ? $discount_schedule : '',
+                'discount_state'     => awdp_free_rule_state( $listID, $datenow ),
                 'discount_type'     => get_post_meta($listID, 'discount_type', true),
                 'discount_value'    => get_post_meta($listID, 'discount_type', true) != 'cart_quantity' ? get_post_meta($listID, 'discount_value', true) : '',
                 'discount_date'     => get_the_date('d M Y', $listID),
@@ -1626,7 +1522,7 @@ class AWDP_Api
                     } 
                     if( $values != '' ) { 
                         $safe_values = implode( ',', array_map( 'intval', explode( ',', $values ) ) );
-                        $tax = $wpdb->get_results( "SELECT DISTINCT cat.term_id as value, cat.name as label FROM {$wpdb->prefix}terms cat LEFT JOIN {$wpdb->prefix}term_taxonomy cattax ON cat.term_id = cattax.term_id WHERE cattax.term_id IN (" . $safe_values . ")" ); 
+                        $tax = $wpdb->get_results( "SELECT DISTINCT cat.term_id as value, cat.name as label FROM {$wpdb->prefix}terms cat LEFT JOIN {$wpdb->prefix}term_taxonomy cattax ON cat.term_id = cattax.term_id WHERE cattax.term_id IN (" . $safe_values . ")" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- IDs cast with intval just above 
                     }
                 }
 
@@ -1670,6 +1566,38 @@ class AWDP_Api
     }
 
     /**
+     * How many published products each product list matches, with the matching the cart uses
+     * (AWDP_Discount_Rules::build_list_ids). WPML translations of one product count once.
+     *
+     * @return WP_REST_Response { "<list id>": <count>, ... }
+     */
+    function product_list_counts($data)
+    {
+        $discount = new AWDP_Discount();
+        $counts = array();
+        $lists  = get_posts( array( 'fields' => 'ids', 'numberposts' => -1, 'post_type' => AWDP_PRODUCT_LIST ) );
+
+        foreach ( $lists as $list_id ) {
+            $ids = array_values( array_unique( array_map( 'intval', (array) $discount->rules->build_list_ids( $list_id ) ) ) );
+            $ids = array_values( array_filter( $ids ) );
+            if ( $ids ) {
+                _prime_post_caches( $ids, false, false );
+                $ids = array_filter( $ids, function ( $id ) {
+                    return 'publish' === get_post_status( $id ) && AWDP_WC_PRODUCTS === get_post_type( $id );
+                } );
+                if ( class_exists( 'SitePress' ) ) {
+                    $ids = array_unique( array_map( function ( $id ) {
+                        return (int) apply_filters( 'wpml_original_element_id', $id, $id, 'post_' . AWDP_WC_PRODUCTS ) ?: $id;
+                    }, $ids ) );
+                }
+            }
+            $counts[ (string) $list_id ] = count( $ids );
+        }
+
+        return new WP_REST_Response( (object) $counts, 200 );
+    }
+
+    /**
      *
      */
     public function get_products($arg)
@@ -1681,15 +1609,21 @@ class AWDP_Api
         */
         if (is_a($arg, 'WP_REST_Request')) {
 
-            $productslist = get_posts(array('fields' => 'ids','numberposts' => -1, 'post_type' => 'product'));
+            // Full posts in one query (titles and statuses then come from the post cache, not one query
+            // per product); meta and terms are not needed.
+            $productslist = get_posts(array('numberposts' => -1, 'post_type' => 'product', 'update_post_meta_cache' => false, 'update_post_term_cache' => false));
             $products = Array();
-            foreach ($productslist as $product) {
-                if(  empty($products) || array_search ( $product, array_column ( $products, 'value' ) ) === false ) {
-                    $products[] = [
-                        'value' => $product,
-                        'label' => ( get_post_status ( $product ) === 'draft' ) ? ( html_entity_decode ( get_the_title ( $product ) ) . ' - Draft' ) : html_entity_decode ( get_the_title ( $product ) )
-                    ];
+            $seen     = Array();
+            foreach ($productslist as $post) {
+                $product = $post->ID;
+                if ( isset ( $seen[$product] ) ) {
+                    continue;
                 }
+                $seen[$product] = true;
+                $products[] = [
+                    'value' => $product,
+                    'label' => ( get_post_status ( $product ) === 'draft' ) ? ( html_entity_decode ( get_the_title ( $product ) ) . ' - Draft' ) : html_entity_decode ( get_the_title ( $product ) )
+                ];
             }
             return new WP_REST_Response($products, 200);
 
@@ -1804,7 +1738,11 @@ class AWDP_Api
         $params = $arg->get_params();
         $search = $params['search'];
 
-        $results = $wpdb->get_results ( "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->prefix}posts WHERE post_type in ( 'awdp_pt_products' ) AND post_status = 'publish' AND ( post_title LIKE '" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR post_title LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR post_title LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "' ) GROUP BY ID, post_title" );
+        $like    = $wpdb->esc_like( (string) $search );
+        $results = $wpdb->get_results( $wpdb->prepare(
+            "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_title LIKE %s GROUP BY ID, post_title ORDER BY ( post_title LIKE %s ) DESC, post_title ASC LIMIT %d",
+            AWDP_PRODUCT_LIST, '%' . $like . '%', $like . '%', $this->search_limit()
+        ) );
 
         foreach ( $results as $result ) { 
             // $result->value = (int)$result->value; 
@@ -1829,11 +1767,19 @@ class AWDP_Api
 
         if ( $skuSearch ) {
 
-            $results    = $wpdb->get_results ( "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->prefix}posts pt LEFT JOIN {$wpdb->prefix}postmeta pm ON pt.ID = pm.post_id WHERE pm.meta_key='_sku' AND pm.meta_value LIKE '" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%'" );
+            $like       = $wpdb->esc_like( (string) $search );
+            $results    = $wpdb->get_results( $wpdb->prepare(
+                "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->posts} pt LEFT JOIN {$wpdb->postmeta} pm ON pt.ID = pm.post_id WHERE pm.meta_key = '_sku' AND pm.meta_value LIKE %s ORDER BY pm.meta_value ASC LIMIT %d",
+                $like . '%', $this->search_limit()
+            ) );
 
         } else {
 
-            $results    = $wpdb->get_results ( "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->prefix}posts WHERE post_type in ( 'product' ) AND post_status in ( 'publish', 'draft' ) AND ( post_title LIKE '" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR post_title LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR post_title LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "' ) GROUP BY ID, post_title" );
+            $like       = $wpdb->esc_like( (string) $search );
+            $results    = $wpdb->get_results( $wpdb->prepare(
+                "SELECT post_title as label, ID as value, post_type as type FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status IN ( 'publish', 'draft' ) AND post_title LIKE %s GROUP BY ID, post_title ORDER BY ( post_title LIKE %s ) DESC, post_title ASC LIMIT %d",
+                '%' . $like . '%', $like . '%', $this->search_limit()
+            ) );
 
         }
 
@@ -1852,6 +1798,18 @@ class AWDP_Api
     /**
      * @search parameter - title
      */
+    /**
+     * Most rows an admin search box returns (filter awdp_free_search_limit). Matches that start with
+     * the search come first, then the rest alphabetically; a broad search on a big catalog used to
+     * return every match.
+     *
+     * @return int
+     */
+    protected function search_limit()
+    {
+        return max( 1, (int) apply_filters( 'awdp_free_search_limit', 50 ) );
+    }
+
     public function taxonomy_search($arg)
     {
         global $wpdb;
@@ -1859,7 +1817,11 @@ class AWDP_Api
         $search = $params['search'];
         $tax    = ( $params['tax'] == 'tag' ) ? 'product_tag' : 'product_cat';
 
-        $results = $wpdb->get_results ( "SELECT cat.term_id AS value, cat.name AS label FROM {$wpdb->prefix}terms cat LEFT JOIN {$wpdb->prefix}term_taxonomy cattax ON cat.term_id = cattax.term_id WHERE cattax.taxonomy = '" . $tax . "' AND ( cat.name LIKE '" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR cat.name LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "%' OR cat.name LIKE '%" . esc_sql ( $wpdb->esc_like ( $search ) ) . "' )" );
+        $like    = $wpdb->esc_like( (string) $search );
+        $results = $wpdb->get_results( $wpdb->prepare(
+            "SELECT cat.term_id AS value, cat.name AS label FROM {$wpdb->terms} cat LEFT JOIN {$wpdb->term_taxonomy} cattax ON cat.term_id = cattax.term_id WHERE cattax.taxonomy = %s AND cat.name LIKE %s ORDER BY ( cat.name LIKE %s ) DESC, cat.name ASC LIMIT %d",
+            $tax, '%' . $like . '%', $like . '%', $this->search_limit()
+        ) );
 
         foreach ( $results as $result ) { 
             $result->value = (int)$result->value;

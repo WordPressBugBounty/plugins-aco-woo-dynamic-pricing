@@ -48,7 +48,7 @@ class AWDP_viewPricingTable {
             $quantity_rules             = $rule['quantity_rules'];
             $quantity_type              = $rule['quantity_type'];
             $table_layout               = $rule['table_layout'];
-            $prod_ID                    = $item->get_data()['slug'];
+            $prod_ID                    = $item->get_slug( 'edit' );
             $wdp_item_ID                = $item->get_ID();
             $table_sort                 = get_option('awdp_table_sort') ? get_option('awdp_table_sort') : '';
             $variation_check            = $rule['variation_check'];
@@ -77,10 +77,10 @@ class AWDP_viewPricingTable {
             */
             $langSettings               = get_option('awdp_settings_lang_options') ? get_option('awdp_settings_lang_options') : [];
             if ( !empty ($langSettings) && array_key_exists ( $currentLang, $langSettings ) ) {
-                $awdp_pc_title              = array_key_exists ( 'pricing_title', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['pricing_title'] : ( get_option('awdp_pc_title') ? get_option('awdp_pc_title') : __("Quantity Discounts", "aco-woo-dynamic-pricing") );
-                $awdp_pc_label              = array_key_exists ( 'pricing_price_label', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['pricing_price_label'] : ( get_option('awdp_pc_label') ? get_option('awdp_pc_label') : __("Price", "aco-woo-dynamic-pricing") );
-                $awdp_qn_label              = array_key_exists ( 'pricing_quantity_label', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['pricing_quantity_label'] : ( get_option('awdp_qn_label') ? get_option('awdp_qn_label') : __("Quantity", "aco-woo-dynamic-pricing") );
-                $awdp_nw_label              = array_key_exists ( 'pricing_new_label', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['pricing_new_label'] : ( get_option('awdp_new_label') ? get_option('awdp_new_label') : __("Price", "aco-woo-dynamic-pricing") );
+                $awdp_pc_title              = ! empty( $langSettings[$currentLang]['pricing_title'] ) ? /* empty: the default label, as without WPML */ $langSettings[$currentLang]['pricing_title'] : ( get_option('awdp_pc_title') ? get_option('awdp_pc_title') : __("Quantity Discounts", "aco-woo-dynamic-pricing") );
+                $awdp_pc_label              = ! empty( $langSettings[$currentLang]['pricing_price_label'] ) ? /* empty: the default label, as without WPML */ $langSettings[$currentLang]['pricing_price_label'] : ( get_option('awdp_pc_label') ? get_option('awdp_pc_label') : __("Price", "aco-woo-dynamic-pricing") );
+                $awdp_qn_label              = ! empty( $langSettings[$currentLang]['pricing_quantity_label'] ) ? /* empty: the default label, as without WPML */ $langSettings[$currentLang]['pricing_quantity_label'] : ( get_option('awdp_qn_label') ? get_option('awdp_qn_label') : __("Quantity", "aco-woo-dynamic-pricing") );
+                $awdp_nw_label              = ! empty( $langSettings[$currentLang]['pricing_new_label'] ) ? /* empty: the default label, as without WPML */ $langSettings[$currentLang]['pricing_new_label'] : ( get_option('awdp_new_label') ? get_option('awdp_new_label') : __("Price", "aco-woo-dynamic-pricing") );
                 $value_display_text         = array_key_exists ( 'tablevaluetext', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['tablevaluetext'] : get_option('awdp_table_value_text');
                 $discount_description       = array_key_exists ( 'discount_description', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['discount_description'] : get_option('awdp_discount_description');
                 $discount_item_description  = array_key_exists ( 'discount_item_description', $langSettings[$currentLang] ) ? $langSettings[$currentLang]['discount_item_description'] : get_option('awdp_discount_item_description');  
@@ -133,10 +133,10 @@ class AWDP_viewPricingTable {
                                 array ( new AWDP_Discount(), 'validate_discount_rules' ), 
                                 array ( $cart_item, $rule, $rules_to_validate, $cart_item, true ) 
                             );
-                            if ( $validate ) {
+                            if ( $validate && ( empty( $rule['disable_on_sale'] ) || ! $cart_item['data']->is_on_sale( 'edit' ) ) ) { // Count the cart like the cart does
                                 $product_data           = $cart_item['data']->get_data();
                                 // $wdp_cart_totals        = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                                $wdp_cart_totals        = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                                $wdp_cart_totals        = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                                 $wdp_cart_items         = $wdp_cart_items + $cart_item['quantity'];
                                 $wdp_cart_quantity      = $wdp_cart_quantity + 1;
                                 $wdp_applicable_ids[]   = $cart_item['data']->get_slug();
@@ -152,10 +152,10 @@ class AWDP_viewPricingTable {
                             array ( new AWDP_Discount(), 'validate_discount_rules' ), 
                             array ( $cart_item, $rule, $rules_to_validate, $cart_item, true ) 
                         );
-                        if ( $validate ) {
+                        if ( $validate && ( empty( $rule['disable_on_sale'] ) || ! $cart_item['data']->is_on_sale( 'edit' ) ) ) { // Count the cart like the cart does
                             $product_data           = $cart_item['data']->get_data();
                             // $wdp_cart_totals        = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                            $wdp_cart_totals        = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                            $wdp_cart_totals        = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                             $wdp_cart_items         = $wdp_cart_items + $cart_item['quantity']; 
                             $wdp_cart_quantity      = $wdp_cart_quantity + 1;
                             $wdp_applicable_ids[]   = $cart_item['data']->get_slug();

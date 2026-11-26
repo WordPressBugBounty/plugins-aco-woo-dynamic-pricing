@@ -43,12 +43,12 @@ if ( !function_exists('awdp_dynamic_value') ) {
                     foreach ( $cart_items as $cart_item ) {
                         // $product_data       = $cart_item['data']->get_data();
                         // $wdp_cart_totals    = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                        $wdp_cart_totals    = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                        $wdp_cart_totals    = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                         $wdp_cart_items     = $wdp_cart_items + $cart_item['quantity'];
                         $wdp_cart_quantity  = $wdp_cart_quantity + 1;
                         // check Product List
                         if ( ( !$list_id || $list_id == 'null' ) || ( !empty ( $applicable_products ) && in_array ( $cart_item['product_id'], $applicable_products ) ) ) { 
-                            $wdp_cart_totals_pl    = $wdp_cart_totals_pl + $cart_item['data']->get_price() * $cart_item['quantity'];
+                            $wdp_cart_totals_pl    = $wdp_cart_totals_pl + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                             $wdp_cart_items_pl     = $wdp_cart_items_pl + $cart_item['quantity'];
                             $wdp_cart_quantity_pl  = $wdp_cart_quantity_pl + 1;
                         }
@@ -568,6 +568,71 @@ if ( ! function_exists( 'awdp_has_applied_discount_price' ) ) {
 }
 
 /**
+ * Store the feed sale price (AWDP_Feed_Attribute, read by product feed plugins) only when it
+ * changes. Rendering a price wrote it on every view (twice for a discounted product: reset, then
+ * price), and each write locked the postmeta table and invalidated the post query caches.
+ * Same function as Pro (guarded by function_exists).
+ *
+ * @param int   $post_id Product or variation ID.
+ * @param mixed $value   '' (no rule price) or the discounted price.
+ * @return void
+ */
+if ( ! function_exists( 'awdp_update_feed_sale_price' ) ) {
+	function awdp_update_feed_sale_price( $post_id, $value ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! defined( 'AWDP_Feed_Attribute' ) ) {
+			return;
+		}
+
+		if ( ! awdp_feed_sale_price_store_allowed( $post_id, $value ) ) {
+			return;
+		}
+
+		$stored = get_post_meta( $post_id, AWDP_Feed_Attribute, false );
+		if ( is_array( $stored ) && 1 === count( $stored ) && is_scalar( $stored[0] ) && is_scalar( $value ) && (string) $stored[0] === (string) $value ) {
+			return;
+		}
+
+		// No sale price and nothing stored: a missing value already reads as '' (no row per product).
+		if ( empty( $stored ) && ( null === $value || '' === $value ) ) {
+			return;
+		}
+
+		if ( ! empty( $stored ) ) {
+			update_post_meta( $post_id, AWDP_Feed_Attribute, $value );
+		} else {
+			add_post_meta( $post_id, AWDP_Feed_Attribute, $value );
+		}
+	}
+}
+
+/**
+ * Whether this render may store the feed sale price: the public price only, i.e. a visitor who is
+ * not logged in, with an empty cart (or none), outside wp-admin screens. Logged-in visitors (role
+ * prices) and carts (cart conditions) see their own prices; storing those made the feed show
+ * whatever the last visitor saw. Filter awdp_store_feed_sale_price ( $store, $post_id, $value )
+ * to decide otherwise. Same function as Pro (guarded by function_exists).
+ *
+ * @param int   $post_id Product / variation ID.
+ * @param mixed $value   Price about to be stored.
+ * @return bool
+ */
+if ( ! function_exists( 'awdp_feed_sale_price_store_allowed' ) ) {
+	function awdp_feed_sale_price_store_allowed( $post_id, $value = '' ) {
+		$store = true;
+		if ( is_admin() && ! wp_doing_ajax() ) {
+			$store = false;
+		} elseif ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) {
+			$store = false;
+		} elseif ( function_exists( 'WC' ) && WC() && isset( WC()->cart ) && WC()->cart && ! WC()->cart->is_empty() ) {
+			$store = false;
+		}
+
+		return (bool) apply_filters( 'awdp_store_feed_sale_price', $store, (int) $post_id, $value );
+	}
+}
+
+/**
  * Normalize stored role values to slug strings.
  *
  * @param mixed $roles Role list from rule meta.
@@ -1061,5 +1126,130 @@ if ( ! function_exists( 'awdp_free_sanitize_settings' ) ) {
 		}
 
 		return $params;
+	}
+}
+
+/**
+ * Whether rule schedules use the WordPress timezone (setting "wordpress_timezone"); otherwise UTC.
+ *
+ * @return bool
+ */
+if ( ! function_exists( 'awdp_free_schedule_uses_wp_timezone' ) ) {
+	function awdp_free_schedule_uses_wp_timezone() {
+		$settings = get_option( 'awdp_time_zone_config' );
+		return is_array( $settings ) && ! empty( $settings['wordpress_timezone'] );
+	}
+}
+
+/**
+ * Current time on the schedule clock that stored schedule dates are compared with:
+ * WordPress local time when the timezone setting is on, otherwise UTC.
+ *
+ * @param string $format date() format.
+ * @return string
+ */
+if ( ! function_exists( 'awdp_free_schedule_now' ) ) {
+	function awdp_free_schedule_now( $format = 'Y-m-d H:i:s' ) {
+		if ( awdp_free_schedule_uses_wp_timezone() ) {
+			return wp_date( $format, null, new DateTimeZone( wp_timezone_string() ) );
+		}
+
+		// WordPress local time converted to UTC (the time zone of the editor's ISO dates).
+		$timezone_string = get_option( 'timezone_string' );
+		if ( $timezone_string ) {
+			$now = new DateTime( current_time( 'mysql' ), new DateTimeZone( $timezone_string ) );
+		} else {
+			$min    = 60 * get_option( 'gmt_offset' );
+			$sign   = $min < 0 ? '-' : '+';
+			$absmin = abs( $min );
+			$now    = new DateTime( current_time( 'mysql' ), new DateTimeZone( sprintf( '%s%02d%02d', $sign, $absmin / 60, $absmin % 60 ) ) );
+		}
+		$now->setTimezone( new DateTimeZone( '+000' ) );
+		return $now->format( $format );
+	}
+}
+
+/**
+ * Schedule date from the rule editor/REST in the stored form 'Y-m-d H:i:s' on the schedule clock.
+ * Values without a time zone ("November 26, 2026 10:00") are wall times on that clock and are kept
+ * as they are. Values with a zone ("2026-11-26T04:30:00.000Z", sent for an untouched "now" default)
+ * are converted to that clock, so they mean the same moment in WordPress-timezone mode as well.
+ *
+ * @param mixed $value
+ * @return string '' when empty or unreadable.
+ */
+if ( ! function_exists( 'awdp_free_schedule_date_to_store' ) ) {
+	function awdp_free_schedule_date_to_store( $value ) {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return '';
+		}
+		$timestamp = strtotime( $value );
+		if ( false === $timestamp ) {
+			return '';
+		}
+		$has_zone = (bool) preg_match( '/\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})$/i', trim( $value ) );
+		if ( $has_zone && awdp_free_schedule_uses_wp_timezone() ) {
+			return wp_date( 'Y-m-d H:i:s', $timestamp, new DateTimeZone( wp_timezone_string() ) );
+		}
+		// Unchanged storage (as before): PHP runs in UTC under WordPress, so a zoned value becomes UTC
+		// and a zone-less value keeps its wall time.
+		return date( 'Y-m-d H:i:s', $timestamp ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- same function the stored dates always used
+	}
+}
+
+/**
+ * Where a rule stands right now, by the same checks load_rules() uses to apply it:
+ * 'disabled' (switched off), 'pro' (a type this plugin does not apply), 'incomplete' (no discount
+ * value or no schedule), 'running', 'scheduled' (a window starts later) or 'expired'.
+ *
+ * @param int         $rule_id Rule ID.
+ * @param string|null $now     Schedule clock time 'Y-m-d H:i:s' (default: awdp_free_schedule_now()).
+ * @return string
+ */
+if ( ! function_exists( 'awdp_free_rule_state' ) ) {
+	function awdp_free_rule_state( $rule_id, $now = null ) {
+		static $types = null;
+		if ( null === $types ) {
+			$discount = new AWDP_Discount();
+			$types    = (array) $discount->types;
+		}
+		$now = null === $now ? awdp_free_schedule_now() : $now;
+
+		if ( 1 !== (int) get_post_meta( $rule_id, 'discount_status', true ) ) {
+			return 'disabled';
+		}
+
+		$type = get_post_meta( $rule_id, 'discount_type', true );
+		if ( ! array_key_exists( $type, $types ) ) {
+			return 'pro';
+		}
+
+		$value   = get_post_meta( $rule_id, 'discount_value', true );
+		$dynamic = get_post_meta( $rule_id, 'dynamic_value', true );
+		if ( 'cart_quantity' !== $type && '' == $value && '' == $dynamic ) {
+			return 'incomplete';
+		}
+
+		$raw       = get_post_meta( $rule_id, 'discount_schedules', true );
+		$schedules = ( is_string( $raw ) && '' !== $raw ) ? unserialize( $raw, array( 'allowed_classes' => false ) ) : array();
+		if ( ! is_array( $schedules ) || empty( $schedules ) ) {
+			return 'incomplete';
+		}
+
+		$start = (string) get_post_meta( $rule_id, 'discount_start_date', true );
+		$end   = (string) get_post_meta( $rule_id, 'discount_end_date', true );
+		$later = false;
+		foreach ( $schedules as $schedule ) {
+			$from = isset( $schedule['start_date'] ) ? (string) $schedule['start_date'] : '';
+			$to   = ! empty( $schedule['end_date'] ) ? (string) $schedule['end_date'] : '';
+			if ( $from <= $now && ( '' === $to || $to >= $now ) && $start <= $now && ( '' === $end || $end >= $now ) ) {
+				return 'running';
+			}
+			if ( $from > $now ) {
+				$later = true;
+			}
+		}
+
+		return $later ? 'scheduled' : 'expired';
 	}
 }

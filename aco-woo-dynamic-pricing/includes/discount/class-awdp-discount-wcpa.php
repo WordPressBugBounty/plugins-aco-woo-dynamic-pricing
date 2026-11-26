@@ -28,7 +28,7 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         * Tax Settings
         */
         $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
-        $cartPrice          = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price();
+        $cartPrice          = $product->get_price(); // Same basis as the cart: the active price (a scheduled or expired sale price is ignored)
         $priceIncTax        = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $cartPrice ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $cartPrice ) );
 
         $price              = $priceIncTax ? $priceIncTax : $cartPrice;
@@ -47,7 +47,7 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         $this->owner->rules->set_product_list();
 
         $updatedPrice   = '';
-        $product_slug   = $product->get_data()['slug'];
+        $product_slug   = $product->get_slug( 'edit' );
 
         $rules          = $this->owner->discount_rules;
         $prodLists      = $this->owner->product_lists;
@@ -87,7 +87,9 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         foreach ( $rules as $rule ) {
             if ( $rule['type'] == 'cart_quantity') {
                 foreach ($rule['quantity_rules'] as $quantity_rule) {          
-                   if($itemCount >= $quantity_rule['start_range'] && $itemCount <= $quantity_rule['end_range']) {            
+                   // An empty "to" is an open-ended last tier (e.g. 10+), as in the cart and pricing table.
+                   $end_range = isset( $quantity_rule['end_range'] ) ? trim( (string) $quantity_rule['end_range'] ) : '';
+                   if($itemCount >= $quantity_rule['start_range'] && ( '' === $end_range || $itemCount <= (float) $end_range )) {
                         if($quantity_rule['dis_type'] == 'percentage') {
                             $value     = $quantity_rule['dis_value'] ? $quantity_rule['dis_value'] / 100 : 0;
                             $result['fixed']      = 0;
@@ -108,6 +110,24 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         return  $result;
     }
 
+    /**
+     * Both WCPA quantity answers in one request (storefront quantity change):
+     * {"rule": <wcpaQunantity_Discount>, "price": <wdpDynamicDiscount>}. Same values as the two
+     * separate actions, which stay registered for pages cached with the older script.
+     *
+     * @return string JSON
+     */
+    public function wcpa_quantity_update()
+    {
+        check_ajax_referer( 'awdpnonce', 'nonce' );
+
+        $this->owner->rules->load_rules();
+        $rule  = is_array( $this->owner->discount_rules ) ? $this->wcpaQunantity_Discount() : wp_json_encode( array( 'fixed' => 0, 'percentage' => 0 ) );
+        $price = $this->wdpDynamicDiscount();
+
+        return '{"rule":' . $rule . ',"price":' . $price . '}';
+    }
+
     // WCPA Discount Price For Frontend
 
     public function wdpDynamicDiscount ()
@@ -124,15 +144,13 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
             return wp_json_encode( array( 'hasDiscount' => false ) );
         }
 
-        update_option('itemCount', $itemCount);
-
          /*
         * ver @ 5.0.5
         * Tax Settings
         */        
         $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
         $pirce_include_tax  = get_option( 'woocommerce_prices_include_tax' ); 
-        $cartPrice          = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price();
+        $cartPrice          = $product->get_price(); // Same basis as the cart: the active price (a scheduled or expired sale price is ignored)
 
         /*
         * ver @ 5.0.9 
@@ -160,7 +178,7 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         $this->owner->rules->set_product_list();
 
         $updatedPrice       = '';
-        $product_slug       = $product->get_data()['slug'];
+        $product_slug       = $product->get_slug( 'edit' );
         $rules              = $this->owner->discount_rules;
         $prodLists          = $this->owner->product_lists;
         $variations         = $this->owner->variations;
@@ -245,7 +263,7 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
 
         $updatedPrice       = '';
         $result             = [];
-        $product_slug       = $product->get_data()['slug'];
+        $product_slug       = $product->get_slug( 'edit' );
         $post_id            = $product->get_id();
 
         /*
@@ -253,7 +271,7 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         * Tax Settings
         */
         $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
-        $cartPrice          = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price();
+        $cartPrice          = $product->get_price(); // Same basis as the cart: the active price (a scheduled or expired sale price is ignored)
         $priceIncTax        = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $cartPrice ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $cartPrice ) );
 
         $rules              = $this->owner->discount_rules;

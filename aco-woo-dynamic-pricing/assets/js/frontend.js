@@ -7,14 +7,48 @@ jQuery(document).ready(function ($) {
         return typeof wp !== 'undefined' && wp.hooks && typeof wp.hooks.addFilter === 'function';
     }
 
+    /**
+     * WCPA filters are registered once and return the latest value. Adding a new filter per
+     * response (as before) piled them up; the last one added won, which the stored value keeps.
+     */
+    var awdpWcpaPrice = null;
+    var awdpWcpaPriceFilter = false;
+    var awdpWcpaRule = null;
+    var awdpWcpaRuleFilter = false;
+
     function awdpTriggerWcpaPriceUpdate(price) {
         if ( ! awdpHasWpHooks() ) {
             return;
         }
-        wp.hooks.addFilter('wcpa_product_price', 'wcpa', function () {
-            return price;
-        }, 10);
+        awdpWcpaPrice = price;
+        if ( ! awdpWcpaPriceFilter ) {
+            awdpWcpaPriceFilter = true;
+            wp.hooks.addFilter('wcpa_product_price', 'wcpa', function () {
+                return awdpWcpaPrice;
+            }, 10);
+        }
         document.dispatchEvent(new Event('wcpaTrigger', { bubbles: true }));
+    }
+
+    function awdpSetWcpaDiscountRule(rule) {
+        awdpWcpaRule = rule;
+        if ( ! awdpWcpaRuleFilter ) {
+            awdpWcpaRuleFilter = true;
+            wp.hooks.addFilter('wcpa_discount_rule', 'wcpa', function () {
+                return awdpWcpaRule;
+            }, 10);
+        }
+    }
+
+    /**
+     * Run fn once typing in a quantity field pauses (300 ms), per element: one request per
+     * pause instead of one per keystroke.
+     */
+    var AWDP_QTY_DELAY = 300;
+    function awdpAfterPause(el, key, fn) {
+        var $el = $(el);
+        clearTimeout($el.data(key));
+        $el.data(key, setTimeout(fn, AWDP_QTY_DELAY));
     }
 
     /**
@@ -62,7 +96,8 @@ jQuery(document).ready(function ($) {
         }
     }
 
-    if ( awdpHasWpHooks() && typeof awdajaxobject !== 'undefined' ) {
+    // Only with WCPA active: wp.hooks is on many pages without it, and both requests feed WCPA filters only.
+    if ( awdpHasWpHooks() && typeof awdajaxobject !== 'undefined' && parseInt(awdajaxobject.wcpaActive, 10) === 1 ) {
     //     wp.hooks.addFilter('wcpa_product_price', 'wcpa', (productPrice, product_id, variation_id) => {
     //         $.ajax({ url: awdajaxobject.url, data: {action: 'wdpDiscountedPrice', prodID: product_id, varID: variation_id} }).done(function(data) {
     //             productPrice = data ? data : productPrice;
@@ -96,44 +131,36 @@ jQuery(document).ready(function ($) {
     //         document.dispatchEvent(new Event("wcpaTrigger", {bubbles: true}));
     //     });
 
-        $('form.cart').find('[name=quantity]').on('change input', function() { 
-            let qnty = $(this).parents('form.cart').find('input[name="quantity"]').val();
-            let product_id = $(this).parents('form.cart').find('button[name="add-to-cart"]').val();
-            let variation_id = $(this).parents('form.cart').find('input[name="variation_id"]').val();
-            $.ajax({
-                dataType : "json",
-                url : awdajaxobject.url,
-                data : {
-                    action: 'wdpDynamicDiscount',
-                    nonce: awdajaxobject.nonce,
-                    prodID: product_id,
-                    varID: variation_id,
-                    proCount: qnty
-                },
-                success: function(response) {
-                    if ( awdpShouldApplyWcpaPriceOverride(response) ) {
-                        awdpTriggerWcpaPriceUpdate(response);
+        $('form.cart').find('[name=quantity]').on('change input', function() {
+            var input = this;
+            awdpAfterPause(input, 'awdpWcpaTimer', function () {
+                let qnty = $(input).parents('form.cart').find('input[name="quantity"]').val();
+                let product_id = $(input).parents('form.cart').find('button[name="add-to-cart"]').val();
+                let variation_id = $(input).parents('form.cart').find('input[name="variation_id"]').val();
+                // One request for both WCPA values: {rule: quantity discount rule, price: discounted price}.
+                // The rule is set before the price update, so the WCPA recalculation it triggers uses both.
+                $.ajax({
+                    dataType : "json",
+                    url : awdajaxobject.url,
+                    data : {
+                        action: 'awdp_free_wcpa_quantity',
+                        nonce: awdajaxobject.nonce,
+                        prodID: product_id,
+                        varID: variation_id,
+                        proCount: qnty
+                    },
+                    success: function(response) {
+                        if ( response == null || typeof response !== 'object' ) {
+                            return;
+                        }
+                        if ( response.rule != null ) {
+                            awdpSetWcpaDiscountRule(response.rule);
+                        }
+                        if ( awdpShouldApplyWcpaPriceOverride(response.price) ) {
+                            awdpTriggerWcpaPriceUpdate(response.price);
+                        }
                     }
-                }
-            });
-
-            $.ajax({
-                dataType : "json",
-                url : awdajaxobject.url,
-                data : {
-                    action: 'wcpaQunantity_Discount',
-                    nonce: awdajaxobject.nonce,
-                    proCount: qnty
-                },
-                success: function(response) {
-                    if ( response == null ) {
-                        return;
-                    }
-                    function modifyDiscountRule() {
-                        return response; 
-                    }
-                    wp.hooks.addFilter('wcpa_discount_rule', 'wcpa', modifyDiscountRule, 10);
-                }
+                });
             });
         });
     }
@@ -561,17 +588,20 @@ jQuery(document).ready(function ($) {
 
         if ( awdpDynamicPricing ) {
             $(document.body).on('change input', 'form.cart [name="quantity"]', function (e) {
+                var input = this;
                 var $form = $(this).closest('form.cart');
-                var $table = awdpFindTablesForForm($form).first();
-                if ( ! $table.length ) {
-                    $table = awdpGetLiveTables().first();
-                }
                 // WooCommerce programmatically triggers quantity `change` while matching
                 // a variation, before our found_variation handler can set data-price.
                 if ( e.type === 'change' && ! e.originalEvent && $form.find('input[name="variation_id"], input.variation_id').val() ) {
                     return;
                 }
-                awdpRefreshDynamicPrice($table, $(this).val());
+                awdpAfterPause(input, 'awdpTableTimer', function () {
+                    var $table = awdpFindTablesForForm($form).first();
+                    if ( ! $table.length ) {
+                        $table = awdpGetLiveTables().first();
+                    }
+                    awdpRefreshDynamicPrice($table, $(input).val());
+                });
             });
 
             awdpGetLiveTables().each(function () {

@@ -35,7 +35,7 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         * Tax Settings
         */
         $tax_display_mode           = get_option( 'woocommerce_tax_display_shop' );
-        $cartPrice                  = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price();
+        $cartPrice                  = $product->get_price(); // Same basis as the cart: the active price (a scheduled or expired sale price is ignored)
         $priceIncTax                = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $cartPrice ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $cartPrice ) );
 
         $rules                      = $this->owner->discount_rules;
@@ -82,26 +82,22 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         $post_id        = $product->get_id();
 
         /*
-        * Set / Reset Attribute Value 
-        * Support for Feed Plugin - Set sale price attribute key as 'acowdp_sale_price'
-        * ver @ 4.4.4
+        * Feed plugin support: sale price attribute 'acowdp_sale_price' (AWDP_Feed_Attribute).
+        * Stored once per render ('' unless the rule price below sets it), only when it changes,
+        * and only the public price (awdp_feed_sale_price_store_allowed). wp-admin screens no
+        * longer clear it.
         */
-        if ( metadata_exists ( 'post', $post_id, AWDP_Feed_Attribute ) ) { 
-            update_post_meta ( $post_id, AWDP_Feed_Attribute, '' );
-        } else {
-            add_post_meta ( $post_id, AWDP_Feed_Attribute, '' );
-        }
-        // End
-
-        if ( is_admin() && !wp_doing_ajax() ) 
+        if ( is_admin() && !wp_doing_ajax() )
             return $item_price;
 
         // Load discount rules
         $this->owner->rules->load_rules();
-        
+
         // Check if discount is active
-        if ( $this->owner->discount_rules == null )
-            return $item_price; // Exit if no rules 
+        if ( $this->owner->discount_rules == null ) {
+            awdp_update_feed_sale_price( $post_id, '' );
+            return $item_price; // Exit if no rules
+        }
 
         // Load Product List
         $this->owner->rules->set_product_list();
@@ -111,7 +107,7 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         * Tax Settings
         */
         $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
-        $cartPrice          = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price();
+        $cartPrice          = $product->get_price(); // Same basis as the cart: the active price (a scheduled or expired sale price is ignored)
         $priceIncTax        = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $cartPrice ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $cartPrice ) );
 
         $rules              = $this->owner->discount_rules; 
@@ -127,12 +123,19 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         //     $this->owner->converted_rate = $this->owner->utilities->get_con_unit($item, $price, true);
         // }
 
-        if ( $price == '' || $price == 0 ) return $item_price;
+        if ( $price == '' || $price == 0 ) {
+            awdp_update_feed_sale_price( $post_id, '' );
+            return $item_price;
+        }
 
-        $viewPrice = call_user_func_array ( 
-            array ( new AWDP_viewProductPrice(), 'product_price' ), 
-            array ( $rules, $price, $post_id, $product, $prodLists, $cartRules, $item_price, $display_price ) 
+        // The view hands back the feed price instead of writing it; stored once below.
+        $price_view                  = new AWDP_viewProductPrice();
+        $price_view->defer_feed_save = true;
+        $viewPrice = call_user_func_array (
+            array ( $price_view, 'product_price' ),
+            array ( $rules, $price, $post_id, $product, $prodLists, $cartRules, $item_price, $display_price )
         );
+        awdp_update_feed_sale_price( $post_id, null !== $price_view->feed_price ? $price_view->feed_price : '' );
 
         if ( is_array ( $viewPrice ) ) {
             $updatedPrice                   = $viewPrice['itemPrice'];

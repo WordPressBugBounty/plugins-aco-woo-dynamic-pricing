@@ -87,12 +87,12 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
                 foreach ( $cart_items as $cart_item ) {
                     // $product_data       = $cart_item['data']->get_data();
                     // $wdp_cart_totals    = $wdp_cart_totals + $product_data['price'] * $cart_item['quantity'];
-                    $wdp_cart_totals    = $wdp_cart_totals + $cart_item['data']->get_price() * $cart_item['quantity'];
+                    $wdp_cart_totals    = $wdp_cart_totals + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                     $wdp_cart_items     = $wdp_cart_items + $cart_item['quantity'];
                     $wdp_cart_quantity  = $wdp_cart_quantity + 1;
                     // check Product List
                     if ( ( !$list_id || $list_id == 'null' ) || ( !empty ( $applicable_products ) && in_array ( $cart_item['product_id'], $applicable_products ) ) ) { 
-                        $wdp_cart_totals_pl    = $wdp_cart_totals_pl + $cart_item['data']->get_price() * $cart_item['quantity'];
+                        $wdp_cart_totals_pl    = $wdp_cart_totals_pl + (float) $cart_item['data']->get_price() * $cart_item['quantity'];
                         $wdp_cart_items_pl     = $wdp_cart_items_pl + $cart_item['quantity'];
                         $wdp_cart_quantity_pl  = $wdp_cart_quantity_pl + 1;
                     }
@@ -266,33 +266,7 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             * Wordpress Time Zone Settings
             * @ Ver 4.0.8
             */
-            $wp_tz_stngs    = get_option('awdp_time_zone_config') ? get_option('awdp_time_zone_config') : []; 
-            $wp_tz          = array_key_exists ( 'wordpress_timezone', $wp_tz_stngs ) ? $wp_tz_stngs['wordpress_timezone'] : '';
-
-            if ( $wp_tz ) {
-
-                $timezone = new DateTimeZone( wp_timezone_string() );
-                $datenow = wp_date("Y-m-d H:i:s", null, $timezone );
-
-            } else {
-
-                // Get wordpress timezone settings
-                $gmt_offset         = get_option('gmt_offset');
-                $timezone_string    = get_option('timezone_string');
-                if ($timezone_string) {
-                    $datenow    = new DateTime(current_time('mysql'), new DateTimeZone($timezone_string));
-                } else {
-                    $min        = 60 * get_option('gmt_offset');
-                    $sign       = $min < 0 ? "-" : "+";
-                    $absmin     = abs($min);
-                    $tz         = sprintf("%s%02d%02d", $sign, $absmin / 60, $absmin % 60);
-                    $datenow    = new DateTime(current_time('mysql'), new DateTimeZone($tz));
-                }
-                // Converting to UTC+000 (moment isoString timezone)
-                $datenow->setTimezone(new DateTimeZone('+000'));
-                $datenow    = $datenow->format('Y-m-d H:i:s');
-
-            }
+            $datenow        = awdp_free_schedule_now(); // Schedule clock: WordPress time when that setting is on, else UTC
 
             $day        = date("l");
 
@@ -366,7 +340,12 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
                 )
             );
 
-            $awdp_discount_rules    = get_posts($awdp_discount_args); 
+            $awdp_discount_rules    = get_posts($awdp_discount_args);
+
+            // 'fields' => 'ids' loads no meta: read every rule's meta in one query instead of one per rule.
+            if ( $awdp_discount_rules ) {
+                update_postmeta_cache( $awdp_discount_rules );
+            }
 
             $user_roles             = awdp_get_current_discount_user_roles();
             
@@ -375,12 +354,19 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             if ( $awdp_discount_rules ) {
                 foreach ( $awdp_discount_rules as $awdpID ) {
 
+                    // Only the rule types Free can apply (AWDP_Discount::$types). Rules of Pro-only types
+                    // (gift, BOGO...) can remain after switching back from Pro; they were run through
+                    // the cart loop and counted a previous rule's discount again.
+                    if ( ! array_key_exists( get_post_meta( $awdpID, 'discount_type', true ), (array) $this->owner->types ) ) {
+                        continue;
+                    }
+
                     // Discount Value Check
                     if ( ( get_post_meta($awdpID, 'discount_type', true) != 'cart_quantity' && get_post_meta($awdpID, 'discount_value', true) == '' && get_post_meta($awdpID, 'dynamic_value', true) == '' ) || ( ( get_post_meta($awdpID, 'discount_type', true) == 'percent_product_price' || get_post_meta($awdpID, 'discount_type', true) == 'fixed_product_price' ) && get_post_meta($awdpID, 'dynamic_value', true) == '' && get_post_meta($awdpID, 'discount_value', true) == '' ) ) 
                         continue;
                     // End
 
-                    $schedules = unserialize(get_post_meta($awdpID, 'discount_schedules', true));
+                    $schedules = unserialize(get_post_meta($awdpID, 'discount_schedules', true), array( 'allowed_classes' => false ) );
                     if ( $schedules ) { 
                         foreach ( $schedules as $schedule ) {
                             $mn_start_time      = date('H:i' , strtotime($schedule['start_date'])); 
@@ -407,9 +393,9 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
 
                                     'sequentially'          => $discount_config['sequentially'],
                                     'product_list'          => get_post_meta($awdpID, 'discount_product_list', true),
-                                    'rules'                 => $discount_config['rules'] ? unserialize(base64_decode($discount_config['rules'])) : '',
+                                    'rules'                 => $discount_config['rules'] ? unserialize(base64_decode($discount_config['rules']), array( 'allowed_classes' => false ) ) : '',
                                     'type'                  => $rule_type,
-                                    'quantity_rules'        => get_post_meta($awdpID, 'discount_quantityranges', true) ? unserialize(get_post_meta($awdpID, 'discount_quantityranges', true)) : '',
+                                    'quantity_rules'        => get_post_meta($awdpID, 'discount_quantityranges', true) ? unserialize(get_post_meta($awdpID, 'discount_quantityranges', true), array( 'allowed_classes' => false ) ) : '',
                                     'quantity_type'         => get_post_meta($awdpID, 'discount_quantity_type', true),
                                     'disc_calc_type'        => get_post_meta($awdpID, 'discount_calc_type', true),
                                     'pricing_table'         => get_post_meta($awdpID, 'discount_pricing_table', true),
@@ -446,17 +432,55 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
 
 
 
+    /**
+     * Products loaded during one cart calculation (null = memo off, the default). The cart loop
+     * asked wc_get_product() for the same product once per line and again once per rule; these
+     * objects are only read, so one load per product per calculation gives the same results.
+     *
+     * @var array|null
+     */
+    private $product_memo = null;
+
+    /**
+     * Turn the per-calculation product memo on (fresh) or off.
+     *
+     * @param bool $on
+     * @return void
+     */
+    public function product_memo( $on )
+    {
+        $this->product_memo = $on ? array() : null;
+    }
+
+    /**
+     * wc_get_product(), memoised while a cart calculation runs.
+     *
+     * @param int $id Product or variation ID.
+     * @return WC_Product|null|false
+     */
+    public function get_product( $id )
+    {
+        if ( null === $this->product_memo ) {
+            return wc_get_product( $id );
+        }
+        $key = (int) $id;
+        if ( ! array_key_exists( $key, $this->product_memo ) ) {
+            $this->product_memo[ $key ] = wc_get_product( $id );
+        }
+        return $this->product_memo[ $key ];
+    }
+
     public function get_items_to_apply_discount ( $product, $rule, $disc_prod_ID = false, $cartRule = false, $product_slug = false )
     {
 
         $items = $result = array();
-        global $woocommerce; 
+        global $woocommerce;
 
         /*
         * @ver 4.1.3
         * Fix - Disable discount on onsale variations
         */
-        $newProduct = $disc_prod_ID ? wc_get_product ( $disc_prod_ID ) : $product;
+        $newProduct = $disc_prod_ID ? $this->get_product ( $disc_prod_ID ) : $product;
 
         //validate with $rule
         if (!$this->check_in_product_list($product, $rule)) {
@@ -505,6 +529,11 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             
             if ( !empty ( $customPL ) ) {
 
+                // Same filter → same IDs for the whole request: build once (it ran a catalogue query and
+                // the translation lookups on every product check), then look IDs up in a set.
+                $memo_key = md5 ( serialize ( $customPL ) );
+                $prodIDs  = AWDP_Free_List_Cache::custom_ids ( $memo_key, function () use ( $customPL ) {
+
                 $wdp_tax_query = $wdp_prod_ids = $prodIDs = []; $taxcnt = 1;
                 foreach ( $customPL as $singlePL ) { 
                     foreach ( $singlePL['rules'] as $val ) {
@@ -536,9 +565,13 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
                     );
                     $prodIDs    = get_posts ( $args );
                 }
-                $prodIDs	= !empty ( $wdp_prod_ids ) ? array_merge ( $wdp_prod_ids, $prodIDs ) : $prodIDs; 
+                // Products picked by ID are stored in the language they were picked in; add their translations.
+                $wdp_prod_ids   = $this->add_product_translations ( $wdp_prod_ids );
+                return !empty ( $wdp_prod_ids ) ? array_merge ( $wdp_prod_ids, $prodIDs ) : $prodIDs;
 
-                return isset($prodIDs) && in_array($pro_id, $prodIDs);
+                } );
+
+                return AWDP_Free_List_Cache::has_id ( 'c:' . $memo_key, $prodIDs, $pro_id );
 
             } else {
 
@@ -560,12 +593,40 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             //     $pro_id = $product->get_id();
             // }
             return isset($this->owner->product_lists[$rule['product_list']]) &&
-                in_array($pro_id, $this->owner->product_lists[$rule['product_list']]);
+                AWDP_Free_List_Cache::has_id ( 'l:' . $rule['product_list'], $this->owner->product_lists[$rule['product_list']], $pro_id );
                 
         }
 
     }
     
+
+
+    /**
+     * Add the current-language translations of the given product IDs (WPML, or Polylang through its
+     * WPML API), so a product picked in one language also matches its translations.
+     *
+     * @param array $product_ids Product IDs as stored in the rule.
+     * @return array The stored IDs plus their translations.
+     */
+    private function add_product_translations ( $product_ids )
+    {
+
+        if ( empty ( $product_ids ) || !is_array ( $product_ids ) || !has_filter ( 'wpml_object_id' ) ) {
+            return $product_ids;
+        }
+
+        $translated = [];
+        foreach ( $product_ids as $product_id ) {
+            $trans_id = apply_filters ( 'wpml_object_id', (int) $product_id, 'product', false );
+            if ( $trans_id ) {
+                $translated[] = (int) $trans_id;
+            }
+        }
+
+        return array_values ( array_unique ( array_merge ( $product_ids, $translated ) ) );
+
+    }
+
 
 
     public function set_product_list()
@@ -576,7 +637,9 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             $checkML                = call_user_func ( array ( new AWDP_ML(), 'is_default_lan' ), '' );
             $currentLang            = !$checkML ? call_user_func ( array ( new AWDP_ML(), 'current_language' ), '' ) : 'default';
 
-            if ( false === ( $product_lists = get_transient(AWDP_PRODUCTS_TRANSIENT_KEY) ) || get_transient(AWDP_PRODUCTS_LANG_TRANSIENT_KEY) != $currentLang ) {
+            // One cache per language (switching language no longer rebuilds and overwrites it), read
+            // once per request and shared by every AWDP_Discount instance.
+            if ( false === ( $product_lists = AWDP_Free_List_Cache::get( $currentLang ) ) ) {
                 
                 $post_type = AWDP_PRODUCT_LIST;
                 global $wpdb;
@@ -594,75 +657,12 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
 
                 foreach ($post_ids as $id) {
 
-                    $list_type      = get_post_meta($id, 'list_type', true); 
-                    $other_config   = get_post_meta($id, 'product_list_config', true) ? get_post_meta($id, 'product_list_config', true) : [];
+                    $product_lists[$id] = $this->build_list_ids( $id );
 
-                    $product_lists[$id] = array();
-
-                    if ( 'dynamic_request' == $list_type ) {
-
-                        $tax_rules          = array_key_exists ( 'rules', $other_config ) ? ($other_config['rules']) : [];
-                        $tax_rules          = ($tax_rules && is_array($tax_rules) && !empty($tax_rules)) ? $tax_rules : false;
-                        $excludedProducts   = ($other_config['excludedProducts']);
-                        $tax_query          = [];
-
-                        $args = array(
-                            'post_type'         => AWDP_WC_PRODUCTS,
-                            'fields'            => 'ids',
-                            'post_status'       => array( 'publish', 'draft' ),
-                            'posts_per_page'    => -1,
-                        );
-
-                        if ( $excludedProducts ) {
-                            $args['post__not_in'] = $excludedProducts;
-                        }
-
-                        if ( false !== $tax_rules ) { 
-
-                            if ( isset($tax_rules[0]['rules']) && is_array($tax_rules[0]['rules']) ) {
-                                $selected_tax = array_filter($tax_rules[0]['rules']);
-                                if ( ( sizeof ( $selected_tax ) ) > 1 ) {
-                                    $tax_query = array(
-                                        'relation' => ('or' == strtolower($other_config['taxRelation'])) ? 'OR' : 'AND'
-                                    );
-                                }
-                                foreach ( $selected_tax as $tr ) { 
-                                    $taxoperator = ( $tr['rule']['condition'] === 'notin' ) ? 'NOT IN' : 'IN'; 
-                                    $tax_query[] = array(
-                                        'taxonomy'  => $tr['rule']['item'],
-                                        'field'     => 'term_id',
-                                        'terms'     => $tr['rule']['value'],
-                                        'operator'  => $taxoperator
-                                    );
-                                }
-                                $args['tax_query'] = $tax_query;
-                            }
-
-                        }
-
-                        $product_lists[$id] = get_posts ( $args );
-
-                    } else {
-
-                        $product_lists[$id] = array_key_exists ( 'selectedProducts', $other_config ) ? ($other_config['selectedProducts']) : [];
-
-                    }
-
-                    if ( $product_lists[$id] && class_exists('SitePress') ) { // Get WPML Product ids @@ 3.6.2
-                        $wpmlPosts = [];
-                        foreach ( $product_lists[$id] as $product_list_id ) { 
-                            $transID = apply_filters( 'wpml_object_id', $product_list_id, 'product' );
-                            if ( $transID ) {
-                                $wpmlPosts[] = $transID;
-                            }
-                        }
-                        $product_lists[$id] = array_values ( array_unique ( array_merge ( $product_lists[$id], $wpmlPosts ) ) );
-                    }
-                    
                 }
 
-                set_transient(AWDP_PRODUCTS_TRANSIENT_KEY, $product_lists, 7 * 24 * HOUR_IN_SECONDS);
-                set_transient(AWDP_PRODUCTS_LANG_TRANSIENT_KEY, $currentLang, 7 * 24 * HOUR_IN_SECONDS);
+                // Stored as unique integer IDs (U6).
+                $product_lists = AWDP_Free_List_Cache::set( $currentLang, $product_lists );
 
             }
 
@@ -670,6 +670,92 @@ class AWDP_Discount_Rules extends AWDP_Discount_Module
             
         }
 
+    }
+
+
+    /**
+     * Product IDs one product list matches (selection or dynamic category/tag/... query, WPML
+     * translations, exclusions): the matching the cart uses. Not cached; set_product_list() caches it.
+     *
+     * @param int $id Product list ID.
+     * @return array
+     */
+    public function build_list_ids( $id )
+    {
+        $list_type      = get_post_meta($id, 'list_type', true); 
+        $other_config   = get_post_meta($id, 'product_list_config', true) ? get_post_meta($id, 'product_list_config', true) : [];
+
+        $ids = array();
+
+        if ( 'dynamic_request' == $list_type ) {
+
+            $tax_rules          = array_key_exists ( 'rules', $other_config ) ? ($other_config['rules']) : [];
+            $tax_rules          = ($tax_rules && is_array($tax_rules) && !empty($tax_rules)) ? $tax_rules : false;
+            $excludedProducts   = ($other_config['excludedProducts']);
+            $tax_query          = [];
+
+            $args = array(
+                'post_type'         => AWDP_WC_PRODUCTS,
+                'fields'            => 'ids',
+                'post_status'       => array( 'publish', 'draft' ),
+                'posts_per_page'    => -1,
+            );
+
+            if ( $excludedProducts ) {
+                $args['post__not_in'] = $excludedProducts;
+            }
+
+            if ( false !== $tax_rules ) { 
+
+                if ( isset($tax_rules[0]['rules']) && is_array($tax_rules[0]['rules']) ) {
+                    $selected_tax = array_filter($tax_rules[0]['rules']);
+                    if ( ( sizeof ( $selected_tax ) ) > 1 ) {
+                        $tax_query = array(
+                            'relation' => ('or' == strtolower($other_config['taxRelation'])) ? 'OR' : 'AND'
+                        );
+                    }
+                    foreach ( $selected_tax as $tr ) { 
+                        $taxoperator = ( $tr['rule']['condition'] === 'notin' ) ? 'NOT IN' : 'IN'; 
+                        $tax_query[] = array(
+                            'taxonomy'  => $tr['rule']['item'],
+                            'field'     => 'term_id',
+                            'terms'     => $tr['rule']['value'],
+                            'operator'  => $taxoperator
+                        );
+                    }
+                    $args['tax_query'] = $tax_query;
+                }
+
+            }
+
+            $ids = get_posts ( $args );
+
+        } else {
+
+            $ids = array_key_exists ( 'selectedProducts', $other_config ) ? ($other_config['selectedProducts']) : [];
+
+        }
+
+        if ( $ids && class_exists('SitePress') ) { // Get WPML Product ids @@ 3.6.2
+            $wpmlPosts = [];
+            foreach ( $ids as $product_list_id ) { 
+                $transID = apply_filters( 'wpml_object_id', $product_list_id, 'product' );
+                if ( $transID ) {
+                    $wpmlPosts[] = $transID;
+                }
+            }
+            $ids = array_values ( array_unique ( array_merge ( $ids, $wpmlPosts ) ) );
+        }
+
+        // Excluded products may be picked in any language: drop them and their translations, which the
+        // mapping above can add back from the other-language version still in the list.
+        $excluded_ids = ( 'dynamic_request' == $list_type && isset ( $other_config['excludedProducts'] ) && is_array ( $other_config['excludedProducts'] ) ) ? $other_config['excludedProducts'] : [];
+        if ( $ids && !empty ( $excluded_ids ) ) {
+            $ids = array_values ( array_diff ( $ids, $this->add_product_translations ( $excluded_ids ) ) );
+        }
+
+
+        return $ids;
     }
 
 

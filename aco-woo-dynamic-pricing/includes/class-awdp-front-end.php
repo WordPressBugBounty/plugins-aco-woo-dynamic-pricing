@@ -237,6 +237,10 @@ class AWDP_Front_End
             add_action( 'wp_ajax_wcpaQunantity_Discount', array( $this, 'wcpaQunantity_Discount') );
             add_action( 'wp_ajax_nopriv_wcpaQunantity_Discount', array( $this, 'wcpaQunantity_Discount') );
 
+            // Both WCPA quantity answers in one request (current storefront script)
+            add_action( 'wp_ajax_awdp_free_wcpa_quantity', array( $this, 'wcpa_quantity_update') );
+            add_action( 'wp_ajax_nopriv_awdp_free_wcpa_quantity', array( $this, 'wcpa_quantity_update') );
+
             // Cart Message (classic cart + collaterals fallback)
             add_action( 'woocommerce_after_cart_table', array( $this, 'wdpCartMessage') );
             add_action( 'woocommerce_before_cart_collaterals', array( $this, 'wdpCartMessage'), 5 );
@@ -748,9 +752,18 @@ class AWDP_Front_End
     {
 
         /*
+        * Loaded on every front-end page by default, because product forms can appear anywhere
+        * (shortcodes, page builders, quick view). Return false to skip a page that has none.
+        * The inline table / mini-cart styles (awdp_styles) are printed regardless.
+        */
+        if ( ! apply_filters( 'awdp_free_enqueue_assets', true ) ) {
+            return;
+        }
+
+        /*
         * Price Group @ version 4.0.5
         */
-        $new_config         = get_option('awdp_new_config') ? get_option('awdp_new_config') : []; 
+        $new_config         = get_option('awdp_new_config') ? get_option('awdp_new_config') : [];
 
         $frontend_js = plugin_dir_path( AWDP_FILE ) . 'assets/js/frontend.js';
         $frontend_ver = file_exists( $frontend_js ) ? (string) filemtime( $frontend_js ) : $this->_version;
@@ -760,13 +773,14 @@ class AWDP_Front_End
             array( 
                 'url'               => admin_url('admin-ajax.php'), 
                 'nonce'             => wp_create_nonce('awdpnonce'),
-                'priceGroup'        => $this->discount->wdpWCPAVariationPrice(),
                 'dynamicPricing'    => array_key_exists ( 'dynamicpricing', $new_config ) ? $new_config['dynamicpricing'] : '',
                 'variablePricing'   => array_key_exists ( 'variablepricing', $new_config ) ? $new_config['variablepricing'] : '',
                 'thousandSeparator' => get_option('woocommerce_price_thousand_sep'),
                 'decimalSeparator'  => get_option('woocommerce_price_decimal_sep'),
                 'priceDecimals'     => wc_get_price_decimals(),
-                'currencySymbol'    => get_woocommerce_currency_symbol()
+                'currencySymbol'    => get_woocommerce_currency_symbol(),
+                // WCPA (Product Add-ons) quantity requests only matter when it is active.
+                'wcpaActive'        => defined( 'WCPA_VERSION' ) ? 1 : 0
             )
         );
 
@@ -906,6 +920,13 @@ class AWDP_Front_End
     public function wcpaQunantity_Discount() {
 
         echo $this->discount->wcpaQunantity_Discount();
+        die();
+    }
+
+    // WCPA quantity change: discount rule and price in one response
+    public function wcpa_quantity_update()
+    {
+        echo $this->discount->wcpa_quantity_update(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON built with wp_json_encode/json_encode
         die();
     }
 
@@ -1158,6 +1179,10 @@ class AWDP_Front_End
         // is activated, and blanking the meta then would empty feed prices during an upgrade.
         delete_transient( AWDP_PRODUCTS_TRANSIENT_KEY );
         delete_transient( AWDP_PRODUCTS_LANG_TRANSIENT_KEY );
+        // Free's own per-language cache: start fresh if the plugin is activated again.
+        AWDP_Free_List_Cache::flush();
+        // No feed refreshes left behind (the flush above may have scheduled one).
+        AWDP_Free_Feed_Refresh::clear();
     }
 
     // Inline Styles
@@ -1184,18 +1209,18 @@ class AWDP_Front_End
         $labels = array(
             'name' => __('Pricing Rules', 'aco-woo-dynamic-pricing'),
             'singular_name' => __('Pricing Rule', 'aco-woo-dynamic-pricing'),
-            'name_admin_bar' => 'WCPA_Form',
-            'add_new' => _x('Add New Product Form', $post_type, 'aco-woo-dynamic-pricing'),
-            'add_new_item' => sprintf(__('Add New %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'edit_item' => sprintf(__('Edit %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'new_item' => sprintf(__('New %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'all_items' => sprintf(__('Product Rules', 'aco-woo-dynamic-pricing'), 'Form'),
-            'view_item' => sprintf(__('View %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'search_items' => sprintf(__('Search %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'not_found' => sprintf(__('No %s Found', 'aco-woo-dynamic-pricing'), 'Form'),
-            'not_found_in_trash' => sprintf(__('No %s Found In Trash', 'aco-woo-dynamic-pricing'), 'Form'),
-            'parent_item_colon' => sprintf(__('Parent %s'), 'Form'),
-            'menu_name' => 'Custom Product Options'
+            'name_admin_bar' => __('Pricing Rule', 'aco-woo-dynamic-pricing'),
+            'add_new' => __('Add New Pricing Rule', 'aco-woo-dynamic-pricing'),
+            'add_new_item' => __('Add New Pricing Rule', 'aco-woo-dynamic-pricing'),
+            'edit_item' => __('Edit pricing rule', 'aco-woo-dynamic-pricing'),
+            'new_item' => __('New pricing rule', 'aco-woo-dynamic-pricing'),
+            'all_items' => __('All Pricing Rules', 'aco-woo-dynamic-pricing'),
+            'view_item' => __('View pricing rule', 'aco-woo-dynamic-pricing'),
+            'search_items' => __('Search pricing rules', 'aco-woo-dynamic-pricing'),
+            'not_found' => __('No pricing rules found', 'aco-woo-dynamic-pricing'),
+            'not_found_in_trash' => __('No pricing rules found in Trash', 'aco-woo-dynamic-pricing'),
+            'parent_item_colon' => '',
+            'menu_name' => __('Pricing Rules', 'aco-woo-dynamic-pricing')
         );
         $args = array(
             'labels' => apply_filters($post_type . '_labels', $labels),
@@ -1226,18 +1251,18 @@ class AWDP_Front_End
         $labels = array(
             'name' => __('Product Lists', 'aco-woo-dynamic-pricing'),
             'singular_name' => __('Product List', 'aco-woo-dynamic-pricing'),
-            'name_admin_bar' => 'WCPA_Form',
-            'add_new' => _x('Add New Product List', $post_type, 'aco-woo-dynamic-pricing'),
-            'add_new_item' => sprintf(__('Add New %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'edit_item' => sprintf(__('Edit %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'new_item' => sprintf(__('New %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'all_items' => sprintf(__('Product Lists', 'aco-woo-dynamic-pricing'), 'Form'),
-            'view_item' => sprintf(__('View %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'search_items' => sprintf(__('Search %s', 'aco-woo-dynamic-pricing'), 'Form'),
-            'not_found' => sprintf(__('No %s Found', 'aco-woo-dynamic-pricing'), 'Form'),
-            'not_found_in_trash' => sprintf(__('No %s Found In Trash', 'aco-woo-dynamic-pricing'), 'Form'),
-            'parent_item_colon' => sprintf(__('Parent %s'), 'Form'),
-            'menu_name' => 'Custom Product Options'
+            'name_admin_bar' => __('Product List', 'aco-woo-dynamic-pricing'),
+            'add_new' => __('Add New Product List', 'aco-woo-dynamic-pricing'),
+            'add_new_item' => __('Add New Product List', 'aco-woo-dynamic-pricing'),
+            'edit_item' => __('Edit product list', 'aco-woo-dynamic-pricing'),
+            'new_item' => __('New product list', 'aco-woo-dynamic-pricing'),
+            'all_items' => __('All Product Lists', 'aco-woo-dynamic-pricing'),
+            'view_item' => __('View product list', 'aco-woo-dynamic-pricing'),
+            'search_items' => __('Search product lists', 'aco-woo-dynamic-pricing'),
+            'not_found' => __('No product lists found', 'aco-woo-dynamic-pricing'),
+            'not_found_in_trash' => __('No product lists found in Trash', 'aco-woo-dynamic-pricing'),
+            'parent_item_colon' => '',
+            'menu_name' => __('Product Lists', 'aco-woo-dynamic-pricing')
         );
         $args = array(
             'labels' => apply_filters($post_type . '_labels', $labels),

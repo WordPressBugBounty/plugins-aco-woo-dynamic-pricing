@@ -7,7 +7,7 @@ Tags: WooCommerce Dynamic Pricing, WooCommerce Discount rules, WooCommerce Bulk 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.1.2
+Stable tag: 5.1.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,6 +96,8 @@ In the discount rules form, you can fill following fields:
 
 ✅ Realtime price / total price display for quantity rules
 
+✅ Multilingual stores: compatible with [WPML](https://wpml.org/plugin/dynamic-pricing-with-discount-rules-for-woocommerce/)
+
 
 == DEMO - CHECK THIS OUT IN REAL ==
 
@@ -163,17 +165,17 @@ Installing "Woocommerce dynamic pricing" can be done either by searching for "Ac
 
 == Screenshots ==
 
-1. Manage pricing rules from one list, including type, value, priority, schedule, and status.
+1. Manage pricing rules from one list, with type, value, priority, schedule, and a status badge showing whether each rule is running, scheduled, expired, or disabled.
 2. Create a percentage discount on product prices for all products or a selected product list.
 3. Set quantity-based bulk discounts and display a pricing table on the product page.
 4. Schedule discounts for one or more date and time ranges.
-5. Create product lists to target discounts at selected products or categories.
+5. Create product lists to target discounts at selected products or categories, and see how many products each list matches.
 6. Build a dynamic product list from categories, with optional product exclusions.
 7. Add specific products to a list for use in pricing rules.
-8. Apply a cart-total discount when the order meets a spending condition.
+8. Apply a cart-total discount when the order meets spending and item-count conditions, with a hint explaining how AND and OR are combined.
 9. Set different discount values based on product price ranges.
 10. Configure the discount label, coupon interaction, and cart discount notices.
-11. Show discounted prices, offer text, and a quantity discount table on the product page.
+11. Show a quantity discount table and offer text on the product page.
 12. Display discounted line prices and a savings message in the cart.
 13. Show discounted prices and totals on the checkout page.
 
@@ -223,6 +225,9 @@ Yes, the position can be changed from our plugin's settings section, you can als
 = Can I customize the pricing table view? =
 Yes, you can change the border color to match your theme style. We have also provided options for changing table titles, and layouts (horizontal and vertical).
 
+= Does it work with WPML on a multilingual store? =
+Yes, the plugin is compatible with [WPML](https://wpml.org/plugin/dynamic-pricing-with-discount-rules-for-woocommerce/). Discount rules apply to the translations of the products they select, and the pricing table and offer texts can be saved per language: switch the admin language and save the settings for each language.
+
 = What happens after my PRO license expires? =
 You will be able to use plugin in your site, but however, you won't be able to receive any further updates and priority support.
 
@@ -237,6 +242,15 @@ Acowebs privacy policy: https://acowebs.com/privacy-policy/
 Terms and conditions: https://acowebs.com/terms-conditions/
 
 == Changelog ==
+= 5.1.3 =
+* Fixed: cart prices now match the product page for stacked rules, quantity tiers and scheduled sales
+* Fixed: WordPress timezone schedules, WCPA quantity tiers, variable product price markup and PHP 8 gift card errors
+* Fixed: WPML pricing table texts, "&" in list names and the bundled Spanish and Russian admin translations
+* New: rule status badges (Running, Scheduled, Expired) and product counts per list
+* New: warning when a coupon code matches the discount label
+* Improved: faster shop, product and cart pages with far fewer database queries
+* Improved: WPML compatibility, background feed price refresh and a smaller admin stylesheet
+* Security hardening and updated admin libraries
 = 5.1.2 =
 * General bug fixes and improvements
 = 5.1.1 =
@@ -600,6 +614,8 @@ Terms and conditions: https://acowebs.com/terms-conditions/
 * Woocomerce discount plugin
 
 == Upgrade Notice ==
+= 5.1.3 =
+Fixes cart prices that differed from the product page (stacked product rules, quantity tiers, scheduled sales) and makes shop pages faster. Recommended for all users.
 = 5.1.2 =
 General bug fixes and improvements.
 = 5.1.1 =

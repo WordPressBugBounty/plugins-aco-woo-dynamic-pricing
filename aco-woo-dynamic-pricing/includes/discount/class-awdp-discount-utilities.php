@@ -89,7 +89,8 @@ class AWDP_Discount_Utilities extends AWDP_Discount_Module
             $converted_price    = $price;
             $unit_price         = $product->get_price('edit');
 
-            $this->owner->conversion_unit = $converted_price / $unit_price;
+            // A free (0) or empty product price has no rate to derive: treat it as unconverted.
+            $this->owner->conversion_unit = ( is_numeric( $unit_price ) && (float) $unit_price > 0 && is_numeric( $converted_price ) ) ? $converted_price / $unit_price : 1;
 
             // if ($this->owner->conversion_unit == 1) { // Aelia Currency Switcher
             //     if(wc_get_price_decimals() == 0 ){

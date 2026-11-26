@@ -279,6 +279,11 @@ class AWDP_Discount
         return $this->wcpa->wdpDynamicDiscount();
     }
 
+    public function wcpa_quantity_update()
+    {
+        return $this->wcpa->wcpa_quantity_update();
+    }
+
     public function wcpaDiscount($response, $product)
     {
         return $this->wcpa->wcpaDiscount($response, $product);
