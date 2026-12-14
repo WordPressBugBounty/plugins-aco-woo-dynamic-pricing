@@ -60,12 +60,24 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
             }
         }
 
-        if ( $price == '' || $price == 0 ) return '';
+        // Products with a WooCommerce Product Add-ons form are priced by their options (often a
+        // catalog price of 0). The storefront script reprices their table from the options.
+        $wcpa_form = awdp_free_product_has_wcpa_form( $post_id );
 
-        $pricing_table = call_user_func_array ( 
-            array ( new AWDP_viewPricingTable(), 'pricin_table' ), 
-            array ( $rules, $product, $price, $post_id, $prodLists, $variations, $discountedPrice, $discountProductMaxPrice, $discountProductMinPrice ) 
-        ); 
+        if ( ( $price == '' || $price == 0 ) && ! $wcpa_form ) return '';
+        if ( $price == '' ) $price = 0;
+
+        $pricing_table = call_user_func_array (
+            array ( new AWDP_viewPricingTable(), 'pricin_table' ),
+            array ( $rules, $product, $price, $post_id, $prodLists, $variations, $discountedPrice, $discountProductMaxPrice, $discountProductMinPrice )
+        );
+
+        // Without a catalog price the rows are only meaningful once the options are priced:
+        // hidden until then, so a page without the add-on form script shows nothing, as before.
+        if ( $wcpa_form && $pricing_table ) {
+            $pending       = ( (float) $price <= 0 );
+            $pricing_table = '<div class="awdp-wcpa-pricing"' . ( $pending ? ' data-awdp-wcpa-pending="1" hidden' : '' ) . '>' . $pricing_table . '</div>';
+        }
 
         echo $pricing_table;
 
@@ -430,6 +442,10 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         $Rule               = array_key_exists ( 'Rule', $_POST ) ? absint( $_POST['Rule'] ) : 0;
         $RPrice             = array_key_exists ( 'price', $_POST ) ? floatval( $_POST['price'] ) : 0;
         $DisData            = array_key_exists ( 'DisData', $_POST ) ? ( $_POST['DisData'] ? json_decode ( stripslashes ( str_replace ('\'', '"', $_POST['DisData']) ) ) : '' ) : '';
+        // 'wcpa': the posted price is the add-on form's unit price (product + options), which the
+        // catalog / variation price this handler otherwise prefers does not include. Display only.
+        $price_source       = array_key_exists ( 'PriceSource', $_POST ) ? sanitize_key( wp_unslash( $_POST['PriceSource'] ) ) : '';
+        $wcpa_priced        = ( 'wcpa' === $price_source );
         $price              = '';
         $discountprice      = 0;
         $converted_rate     = 1; 
@@ -467,7 +483,7 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
                 $discounted_new_price_bt    = '';
 
                 // Prefer WooCommerce's variation display price over a client-parsed value.
-                if ( ! empty( $_POST['variation_id'] ) ) {
+                if ( ! $wcpa_priced && ! empty( $_POST['variation_id'] ) ) {
                     $variation_product = wc_get_product( absint( $_POST['variation_id'] ) );
                     if ( $variation_product && $variation_product->exists() ) {
                         $resolved_price = (float) wc_get_price_to_display( $variation_product );
@@ -580,7 +596,7 @@ class AWDP_Discount_Display extends AWDP_Discount_Module
         } else {
 
             $variation_id = array_key_exists( 'variation_id', $_POST ) ? absint( $_POST['variation_id'] ) : 0;
-            $unit_price   = $this->resolve_display_unit_price( $ProdPrice, $ProdID, $variation_id );
+            $unit_price   = ( $wcpa_priced && $ProdPrice > 0 ) ? $ProdPrice : $this->resolve_display_unit_price( $ProdPrice, $ProdID, $variation_id );
             $qty          = max( 0, $ProdQty );
             $decimals     = wc_get_price_decimals();
             $display_unit = $unit_price;

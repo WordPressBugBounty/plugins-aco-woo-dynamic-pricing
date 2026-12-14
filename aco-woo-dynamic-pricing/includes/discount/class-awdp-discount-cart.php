@@ -33,7 +33,9 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             $couponStatus   = false;
 
             // Respect coupon interaction mode (skip DP when coupons_only + WC coupon).
+            // Lines are back on their base price here, so drop the markers of earlier discounts.
             if ( ! awdp_should_apply_dynamic_pricing() ) {
+                $this->clear_all_line_price_markers( $cartObject );
                 return $cartObject;
             }
 
@@ -41,8 +43,10 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             $this->owner->rules->load_rules();
 
             // Check if discount is active
-            if ( $this->owner->discount_rules == null )
-                return $cartObject; // Exit if no rules 
+            if ( $this->owner->discount_rules == null ) {
+                $this->clear_all_line_price_markers( $cartObject );
+                return $cartObject; // Exit if no rules
+            }
 
             // CartContents Loop
             foreach ( $cartContents as $cartContent ) { 
@@ -240,20 +244,17 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         // $price          = $product->get_sale_price() ? $product->get_sale_price() : $product->get_price(); // get cart price
         // $price          = $cart_item['data']->get_price(); // get cart price
 
-        /*
-        * ver @ 4.3.3
-        * Tax Settings
-        */
-        $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
-
         $cartPrice          = $cart_item['data']->get_price();
         // Checking for addons price (discount product portion only; honor excludeFromDiscount / disable_addon)
         $addonPrice         = awdp_get_wcpa_addon_data( $cart_item );
         $dispPrice          = awdp_get_wcpa_discountable_unit_price( $cartPrice, $addonPrice );
 
-        $priceIncTax        = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $cartPrice ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $cartPrice ) );
+        // Cart/checkout tax display (not the shop setting), on the line's own product so a variation's tax class counts.
+        $priceIncTax        = awdp_get_cart_tax_display_amount( $cart_item['data'], $cartPrice );
 
         $price              = $priceIncTax ? $priceIncTax : $cartPrice; // commenting $discPrices - fix - cart price mismatch when multiples rules are applied
+        // True once $price holds a raw (price-entry basis) amount for the calculators below.
+        $price_is_raw       = false;
         
         // $price          = '';
         // $product_slug   = $product->get_slug( 'edit' );
@@ -275,15 +276,9 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         //     $this->owner->converted_rate = $this->owner->utilities->get_con_unit($item, $price, true);
         // }
         
-        /*
-        * ver @ 4.3.3
-        * Tax Settings
-        */
-        $priceIncTax        = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product ) : wc_get_price_excluding_tax( $product );
-
         // Display-only original/struck-through price (sale by default; regular when setting is on).
         $price_product      = ( isset( $cart_item['data'] ) && is_object( $cart_item['data'] ) ) ? $cart_item['data'] : $product;
-        $display_price      = awdp_get_product_strikeout_display_price( $price_product );
+        $display_price      = awdp_get_product_strikeout_display_price( $price_product, 'cart' );
 
         foreach ( $this->owner->discount_rules as $k => $rule ) {
 
@@ -330,8 +325,9 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             //     $price = $this->owner->actual_price[$product_slug];
             // } else {
                 // $price = !empty ($this->owner->wdp_discounted_price) ? ( ( array_key_exists ( $cartKey, $this->owner->wdp_discounted_price ) && $this->owner->wdp_discounted_price[$cartKey] != '' ) ? wc_remove_number_precision ( $this->owner->wdp_discounted_price[$cartKey] ) : $cart_item['data']->get_price() ) : $cart_item['data']->get_price(); 
-                $price = !empty ($this->owner->wdp_discounted_price) ? ( ( array_key_exists ( $cartKey, $this->owner->wdp_discounted_price ) && $this->owner->wdp_discounted_price[$cartKey] != '' ) ? wc_remove_number_precision ( $this->owner->wdp_discounted_price[$cartKey] ) : $cart_item['data']->get_price() ) : $cart_item['data']->get_price(); 
-            // } 
+                $price = !empty ($this->owner->wdp_discounted_price) ? ( ( array_key_exists ( $cartKey, $this->owner->wdp_discounted_price ) && $this->owner->wdp_discounted_price[$cartKey] != '' ) ? wc_remove_number_precision ( $this->owner->wdp_discounted_price[$cartKey] ) : $cart_item['data']->get_price() ) : $cart_item['data']->get_price();
+                $price_is_raw = true;
+            // }
 
             $discVariable       = $this->owner->discounts[$rule['id']]; 
             $prodLists          = $this->owner->product_lists;
@@ -374,9 +370,14 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
 
         $activeDiscounts    = $this->owner->discounts;
 
-        $viewPrice = call_user_func_array ( 
-            array ( new AWDP_viewCartPrice(), 'cart_price' ), 
-            array ( $rules, $price, $cart_item, $prodLists, $item_price, $activeDiscounts, $product, $quantity, $display_price ) 
+        // The view works in cart display amounts.
+        if ( $price_is_raw ) {
+            $price = awdp_get_cart_tax_display_amount( $cart_item['data'], $price );
+        }
+
+        $viewPrice = call_user_func_array (
+            array ( new AWDP_viewCartPrice(), 'cart_price' ),
+            array ( $rules, $price, $cart_item, $prodLists, $item_price, $activeDiscounts, $product, $quantity, $display_price )
         ); 
 
         return $viewPrice;
@@ -666,11 +667,23 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
 
             $cached_base = (float) $cart_content['awdp_price_before_discount'];
 
-            // WCPA owns pre-discount line composition (baked-in total or split productPrice).
-            // Always restore the cached base so catalog comparison does not wipe addon context.
+            // WCPA owns pre-discount line composition (baked-in total or split productPrice) and
+            // prices each line once per request, so later totals runs must restore the cached
+            // base or discounts would stack. When WCPA has repriced the line since the base was
+            // cached (its add-on data changed: quantity-dependent form, edited options, catalog
+            // price), the product already holds WCPA's new undiscounted price: keep it and drop
+            // the stale base (a marker without a signature predates it and is treated the same).
             $addon_data = awdp_get_wcpa_addon_data( $cart_content );
-            if ( is_array( $addon_data ) && $cached_base > 0 ) {
-                $cart_content['data']->set_price( $cached_base );
+            if ( is_array( $addon_data ) ) {
+                $signature = $this->get_wcpa_line_signature( $addon_data );
+                if ( $cached_base > 0
+                    && isset( $cart_content['awdp_wcpa_sig'] )
+                    && $cart_content['awdp_wcpa_sig'] === $signature
+                ) {
+                    $cart_content['data']->set_price( $cached_base );
+                } else {
+                    $this->clear_line_price_markers( $cartObject, $cart_key );
+                }
                 continue;
             }
 
@@ -754,19 +767,26 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         }
 
         foreach ($cartObject->cart_contents as $cart_key => $cart_content) {
+            // The line is on its base price here (restored before this calculation), so a line
+            // that no longer gets a discount (quantity below the first tier, a 0% tier, rule
+            // removed) must lose the markers of an earlier discount: they keep the line on the
+            // discounted display path (strike-through, original unit in the order meta).
             if (!$this->cart_item_has_line_price_discount($cart_key)) {
+                $this->clear_line_price_markers( $cartObject, $cart_key );
                 continue;
             }
 
             $new_unit_price = $this->resolve_line_item_unit_price($cart_key, $cart_content);
+            $current_unit   = (float) $cart_content['data']->get_price('edit');
 
-            // null = no discount to apply; 0 is a valid 100% discounted unit.
-            if ($new_unit_price === null) {
+            // null = no discount to apply; 0 is a valid 100% discounted unit. A unit that is not
+            // lower at the store's price precision is no discount either.
+            if ( $new_unit_price === null || ! awdp_free_price_is_lower( $current_unit, $new_unit_price ) ) {
+                $this->clear_line_price_markers( $cartObject, $cart_key );
                 continue;
             }
 
             // Record validated base for this request cycle (split: prefer productPrice; never lock 0).
-            $current_unit = (float) $cart_content['data']->get_price('edit');
             $addon_data   = awdp_get_wcpa_addon_data( $cart_content );
             $is_split     = awdp_is_wcpa_split_pricing( $current_unit, $addon_data );
             $base_unit    = $current_unit;
@@ -787,6 +807,8 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             if ( is_array( $addon_data ) ) {
                 $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_split']      = $is_split;
                 $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_addon_unit'] = awdp_get_wcpa_addon_unit_amount( $addon_data );
+                // WCPA pricing the base belongs to; restore_cart_line_base_prices() compares it.
+                $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_sig']        = $this->get_wcpa_line_signature( $addon_data );
             }
 
             $restore_unit = isset( $cartObject->cart_contents[ $cart_key ]['awdp_price_before_discount'] )
@@ -895,9 +917,69 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         }
 
         // Avoid line-price display paths treating this as a sticky discounted unit.
-        unset( $cartObject->cart_contents[ $cart_key ]['awdp_price_before_discount'] );
-        unset( $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_split'] );
-        unset( $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_addon_unit'] );
+        $this->clear_line_price_markers( $cartObject, $cart_key );
+    }
+
+
+    /**
+     * Removes the line-price markers of an earlier discount from a cart line.
+     *
+     * Call only while the line's product holds its undiscounted price.
+     *
+     * @param WC_Cart $cartObject Cart instance.
+     * @param string  $cart_key   Cart item key.
+     */
+    protected function clear_line_price_markers( $cartObject, $cart_key )
+    {
+        if ( ! isset( $cartObject->cart_contents[ $cart_key ] ) ) {
+            return;
+        }
+
+        unset(
+            $cartObject->cart_contents[ $cart_key ]['awdp_price_before_discount'],
+            $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_split'],
+            $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_addon_unit'],
+            $cartObject->cart_contents[ $cart_key ]['awdp_wcpa_sig']
+        );
+    }
+
+
+    /**
+     * clear_line_price_markers() for every cart line.
+     *
+     * @param WC_Cart $cartObject Cart instance.
+     */
+    protected function clear_all_line_price_markers( $cartObject )
+    {
+        if ( empty( $cartObject->cart_contents ) ) {
+            return;
+        }
+
+        foreach ( array_keys( $cartObject->cart_contents ) as $cart_key ) {
+            $this->clear_line_price_markers( $cartObject, $cart_key );
+        }
+    }
+
+
+    /**
+     * Fingerprint of a line's WCPA pricing (wcpa_cart_addon_data), stored with the cached
+     * base price. A different fingerprint means WCPA repriced the line after the base was cached.
+     *
+     * @param array $addon_data Result of wcpa_cart_addon_data.
+     * @return string
+     */
+    protected function get_wcpa_line_signature( $addon_data )
+    {
+        $precision = function_exists( 'wc_get_rounding_precision' ) ? wc_get_rounding_precision() : 6;
+        $parts     = array();
+
+        foreach ( array( 'totalPrice', 'addonPrice', 'productPrice', 'excludeFromDiscount' ) as $key ) {
+            $parts[] = ( is_array( $addon_data ) && isset( $addon_data[ $key ] ) && is_numeric( $addon_data[ $key ] ) )
+                ? (string) round( (float) $addon_data[ $key ], $precision )
+                : '';
+        }
+
+        return implode( '|', $parts );
     }
 
 
@@ -1173,7 +1255,7 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
 
         $product  = $cart_item['data'];
         $original = (float) $cart_item['awdp_price_before_discount'];
-        if ( awdp_get_cart_tax_display_amount( $product, $original ) <= $unit_display + 0.0001 ) {
+        if ( ! awdp_free_price_is_lower( awdp_get_cart_tax_display_amount( $product, $original ), $unit_display ) ) {
             return $item;
         }
 
@@ -1285,7 +1367,8 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
         $original_display = awdp_get_cart_tax_display_amount( $product, $strike ) + $addon_unit;
         $current_display  = $current_unit_display + $addon_unit;
 
-        if ($original_display > $current_display) {
+        // Compared at the store's price precision: prices that print the same are not struck.
+        if ( awdp_free_price_is_lower( $original_display, $current_display ) ) {
             return wc_format_sale_price($original_display, $current_display);
         }
 
@@ -1323,14 +1406,14 @@ class AWDP_Discount_Cart extends AWDP_Discount_Module
             : $original;
 
         // No split add-back and no product discount — keep prior HTML (WCPA may have adjusted it).
-        if ( $addon_unit <= 0 && $original <= $current ) {
+        if ( $addon_unit <= 0 && ! awdp_free_price_is_lower( $original, $current ) ) {
             return $default_html;
         }
 
         $original_line   = awdp_get_cart_tax_display_amount( $product, $strike, $quantity ) + ( $addon_unit * $quantity );
         $discounted_line = awdp_get_cart_tax_display_amount( $product, $current, $quantity ) + ( $addon_unit * $quantity );
 
-        if ( $original_line > $discounted_line ) {
+        if ( awdp_free_price_is_lower( $original_line, $discounted_line ) ) {
             $product_subtotal = wc_format_sale_price( $original_line, $discounted_line );
         } else {
             $product_subtotal = wc_price( $discounted_line );

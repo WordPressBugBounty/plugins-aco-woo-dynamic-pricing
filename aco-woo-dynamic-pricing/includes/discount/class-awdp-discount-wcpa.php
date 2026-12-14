@@ -84,9 +84,39 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         $this->owner->rules->load_rules();
         $rules              = $this->owner->discount_rules;
         $result = ['fixed' => 0, 'percentage' => 0];
+
+        // WCPA applies this rule to the add-on options only; with "disable discount on add-ons"
+        // the cart leaves them at full price (awdp_get_wcpa_excluded_unit_amount()).
+        if ( ! is_array( $rules ) || $this->addon_discount_disabled() ) {
+            return json_encode( $result );
+        }
+
+        // Product being viewed: only rules the cart would apply to it (product list, sale
+        // exclusion, user role; the cart skips other conditions for quantity rules too).
+        // Requests without a product (pages cached with an older script) keep the old behaviour.
+        $product      = false;
+        $disc_prod_ID = 0;
+        $product_id   = isset( $_GET['prodID'] ) ? absint( $_GET['prodID'] ) : 0;
+        if ( $product_id ) {
+            $product = wc_get_product( $product_id );
+            if ( ! $product ) {
+                return json_encode( $result ); // No such product: nothing to discount.
+            }
+            $this->owner->rules->set_product_list();
+            $disc_prod_ID = $product_id;
+            $variation_id = isset( $_GET['varID'] ) ? absint( $_GET['varID'] ) : 0;
+            $variation    = $variation_id ? wc_get_product( $variation_id ) : false;
+            if ( $variation && (int) $variation->get_parent_id() === (int) $product_id ) {
+                $disc_prod_ID = $variation_id;
+            }
+        }
+
         foreach ( $rules as $rule ) {
-            if ( $rule['type'] == 'cart_quantity') {
-                foreach ($rule['quantity_rules'] as $quantity_rule) {          
+            if ( $rule['type'] == 'cart_quantity' && ! empty( $rule['quantity_rules'] ) && is_array( $rule['quantity_rules'] ) ) {
+                if ( $product && ( ! $this->owner->rules->get_items_to_apply_discount( $product, $rule, $disc_prod_ID ) || ! awdp_user_qualifies_for_discount_rule( $rule ) ) ) {
+                    continue;
+                }
+                foreach ($rule['quantity_rules'] as $quantity_rule) {
                    // An empty "to" is an open-ended last tier (e.g. 10+), as in the cart and pricing table.
                    $end_range = isset( $quantity_rule['end_range'] ) ? trim( (string) $quantity_rule['end_range'] ) : '';
                    if($itemCount >= $quantity_rule['start_range'] && ( '' === $end_range || $itemCount <= (float) $end_range )) {
@@ -205,6 +235,9 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
         $result = [];
 
         if ( !$product ) return $response;
+
+        // WCPA applies this rule to the add-on options; "disable discount on add-ons" keeps them full price.
+        if ( $this->addon_discount_disabled() ) return $response;
 
         // Load discount rules
         $this->owner->rules->load_rules();
@@ -325,6 +358,18 @@ class AWDP_Discount_Wcpa extends AWDP_Discount_Module
 
     }
 
-    // Cart Price View
+    /**
+     * Whether the "disable discount on add-ons" setting is on. The cart then discounts the
+     * product portion only (awdp_get_wcpa_excluded_unit_amount()), so the discount rule handed
+     * to WCPA for its add-on options must be empty too.
+     *
+     * @return bool
+     */
+    protected function addon_discount_disabled()
+    {
+        $addition_settings = get_option( 'awdp_addition_settings' ) ? get_option( 'awdp_addition_settings' ) : array();
+
+        return is_array( $addition_settings ) && ! empty( $addition_settings['disable_addon'] );
+    }
 
 }

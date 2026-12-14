@@ -45,20 +45,17 @@ class AWDP_viewCartPrice
             } 
         }
 
-        /*
-        * ver @ 4.3.3
-        * Tax Settings
-        */
-        $tax_display_mode   = get_option( 'woocommerce_tax_display_shop' );
-        $discount           = ( 'incl' === $tax_display_mode ) ? wc_get_price_including_tax( $product, array ( 'price' => $discount ) ) : wc_get_price_excluding_tax( $product, array ( 'price' => $discount ) );
+        // Cart/checkout tax display (not the shop setting), on the line's own product.
+        $discount           = awdp_get_cart_tax_display_amount( $cart_item['data'], $discount );
 
         $discounted_price = $price - $discount; 
 
-        if ( ( $discounted_price < $price ) || $discounted_price == 0 ) {
+        // Compared at the store's price precision: prices that print the same are not struck.
+        if ( awdp_free_price_is_lower( $price, $discounted_price ) || $discounted_price == 0 ) {
 
             $item_price = $display_price ? wc_format_sale_price ( $display_price * $converted_rate, $discounted_price * $converted_rate ) : wc_format_sale_price ( $price * $converted_rate, $discounted_price * $converted_rate );
 
-        } else if ( $discounted_price > $price ) {
+        } else if ( awdp_free_price_is_lower( $discounted_price, $price ) ) {
 
             $item_price = $display_price ? wc_format_sale_price ( $display_price * $converted_rate, $discounted_price * $converted_rate ) : wc_format_sale_price ( $price * $converted_rate, $discounted_price * $converted_rate );
 

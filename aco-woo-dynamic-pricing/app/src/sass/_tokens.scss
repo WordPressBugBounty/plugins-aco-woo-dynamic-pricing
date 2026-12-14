@@ -1,0 +1,59 @@
+// Design tokens — scoped to plugin admin pages only
+@use "sass:list";
+
+$awdp-screens: (
+  '.toplevel_page_awdp_admin_ui',
+  '.pricing-rules_page_awdp_admin_product_lists',
+  '.pricing-rules_page_awdp_ui_settings',
+  '.pricing-rules_page_awdp_ui_help'
+);
+
+// One body class that AWDP_Backend::wdp_admin_class() adds on exactly these four screens. Scoping to it
+// instead of listing the four classes matches the same pages with the same specificity (one class),
+// without writing every rule out four times.
+$awdp-screen-selector: '.awdp-admin-screen';
+
+@mixin awdp-screen {
+  #{$awdp-screen-selector} {
+    @content;
+  }
+}
+
+@include awdp-screen {
+  --awdp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  --awdp-bg: #f0f2f5;
+  --awdp-surface: #ffffff;
+  --awdp-surface-raised: #ffffff;
+  --awdp-border: #e2e8f0;
+  --awdp-border-light: #f1f5f9;
+  --awdp-text: #0f172a;
+  --awdp-text-secondary: #475569;
+  --awdp-text-muted: #94a3b8;
+  --awdp-primary: #4f46e5;
+  --awdp-primary-hover: #4338ca;
+  --awdp-primary-light: #eef2ff;
+  --awdp-accent: #06b6d4;
+  --awdp-success: #10b981;
+  --awdp-warning: #f59e0b;
+  --awdp-danger: #ef4444;
+  --awdp-radius-sm: 6px;
+  --awdp-radius: 10px;
+  --awdp-radius-lg: 14px;
+  --awdp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --awdp-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --awdp-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --awdp-shadow-lg: 0 8px 30px rgba(15, 23, 42, 0.12);
+  --awdp-space-1: 4px;
+  --awdp-space-2: 8px;
+  --awdp-space-3: 12px;
+  --awdp-space-4: 16px;
+  --awdp-space-5: 20px;
+  --awdp-space-6: 24px;
+  --awdp-space-8: 32px;
+  --awdp-space-10: 40px;
+  --awdp-sidebar-width: 240px;
+  --awdp-content-max: 1280px;
+  --awdp-focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
+  --awdp-transition: 150ms ease;
+  --awdp-toolbar-control-height: 40px;
+}

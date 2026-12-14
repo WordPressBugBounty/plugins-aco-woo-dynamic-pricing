@@ -1,0 +1,4143 @@
+// @import url('https://fonts.googleapis.com/css?family=Open+Sans:400,600');
+@use "admin-modern";
+@import "react-toggle.css";
+
+// ============================================================
+// Shared Mixins — reusable across all sections
+// ============================================================
+
+/// Standard input / select base styles
+@mixin awdp-input-base {
+    width: 100%;
+    padding: 0 7px;
+    box-sizing: border-box;
+    outline: none;
+    height: 42px;
+    margin: 0;
+    border-radius: 3px;
+    -webkit-border-radius: 3px;
+    -moz-border-radius: 3px;
+    background-color: #ffffff;
+    border: solid 1px var(--awdp-border);
+    font-size: 13px;
+    color: #002257;
+}
+
+@mixin awdp-spinner($size: 60px, $color: #1eb5ff) {
+    display: none !important;
+    content: none !important;
+}
+
+/// Full-width overlay loader panel
+@mixin awdp-loader-panel {
+    background: rgba(255, 255, 255, 0.7);
+    width: 100%;
+    min-height: 100px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    border-radius: 6px;
+}
+
+/// Standard button base
+@mixin awdp-btn-base {
+    height: 42px;
+    border-radius: 3px;
+    border: none;
+    outline: none;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    font-style: normal;
+    font-stretch: normal;
+    line-height: normal;
+    letter-spacing: 0.1px;
+    text-align: center;
+}
+
+/// Icon-sprite pseudo-element displayed before a button/link
+@mixin awdp-icon-before($img, $w, $h, $pos-x, $pos-y) {
+    content: '';
+    display: inline-block;
+    width: #{$w}px;
+    height: #{$h}px;
+    background: url($img) no-repeat;
+    background-position: #{$pos-x}px #{$pos-y}px;
+    margin-right: 7px;
+    flex-shrink: 0;
+}
+
+
+// ============================================================
+// Admin-page scoped styles
+// ============================================================
+
+// The four plugin screens (see $awdp-screen-selector in _tokens.scss).
+.awdp-admin-screen {
+    #wpwrap {
+        background: #F1F8FE;
+
+        #wpcontent {
+
+            // -----------------------------------------------------------------
+            // Content left — full-width area that holds the left panel
+            // -----------------------------------------------------------------
+            .awdp_content_left {
+                width: 100%;
+
+                // Left wrap: flex container so .sub-group siblings
+                // sit side-by-side (70 / 28 split) without floats
+                .awdp_left_wrap {
+                    width: 100%;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: flex-start;
+
+                    // .awdp_field_outter .sub-group .form-group — no float needed;
+                    // form-group is block inside the sub-group flex child
+                    .awdp_field_outter {
+                        width: 100%;
+
+                        .sub-group {
+                            .form-group {
+                                display: block;
+                            }
+                        }
+                    }
+
+                    // react-toggle — flex child; no float
+                    .react-toggle {
+                        display: inline-block;
+                    }
+
+                    // Form label: full-width block, no float needed
+                    .form-label {
+                        display: block;
+                        width: 100%;
+                    }
+
+                    // Sub-group column split: 70% left, 28% right
+                    .sub-group {
+                        flex: 0 0 70%;
+                        box-sizing: border-box;
+
+                        label {
+                            letter-spacing: 0.1px;
+                            text-align: left;
+                            color: #002257;
+                            font-size: 14px;
+                            font-weight: normal;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: 30px;
+                            margin-bottom: 5px;
+                            cursor: auto;
+                            display: block !important;
+                        }
+
+                        .form-group {
+                            display: block;
+                            width: 100%;
+                            margin-bottom: 35px;
+                            padding: 0 30px;
+                            box-sizing: border-box;
+                        }
+
+                        input.form-control {
+                            @include awdp-input-base;
+                        }
+
+                        // Last sibling takes remaining 28%
+                        &:last-child {
+                            flex: 0 0 28%;
+                        }
+
+                        &.wdp-main-title {
+                            flex: 0 0 100%;
+                        }
+                    }
+                }
+
+                // ---- Actions bar: title left, nav right (flex row) ----
+                .awdp_actions {
+                    display: flex;
+                    align-items: center;
+                    margin: 30px 0;
+                    width: 100%;
+                    max-width: 1200px;
+
+                    h1 {
+                        font-size: 23px;
+                        font-weight: 400;
+                        margin: 0 10px 0 0;
+                        color: #002257;
+                        padding: 0;
+                        line-height: 30px;
+
+                        .awdp_back_button {
+                            display: none;
+                        }
+                    }
+
+                    // Nav pushed to the right
+                    .awdp_nav_box {
+                        margin-left: auto;
+
+                        a {
+                            line-height: 30px;
+                            display: inline-flex;
+                            align-items: center;
+                            cursor: pointer;
+                            text-decoration: none;
+                            margin-left: 40px;
+                            color: #31437B;
+                            font-size: 16px;
+                            letter-spacing: 0.1px;
+                            outline: 0;
+
+                            // Icon before the link text — no float, use flex-child
+                            &:before {
+                                @include awdp-icon-before('../../../assets/images/image-actions.png',
+                                    22, 22, -26, 0);
+                            }
+
+                            &.awdp_back_button {
+                                display: none;
+
+                                &:before {
+                                    background-position: -2px 0;
+                                }
+                            }
+
+                            &.awdp_add_button {
+                                display: none;
+                            }
+
+                            &:focus {
+                                box-shadow: none;
+                                border: none;
+                            }
+                        }
+                    }
+                }
+
+                &.awdp_full {
+                    width: 100%;
+                }
+
+                .cuspl_outter {
+                    h3 {
+                        padding: 0 !important;
+                        margin-bottom: 15px !important;
+                    }
+                }
+
+                // 4:3 column split inside .form-group children
+                .wdp-cols43 {
+                    padding: 0 30px;
+                    width: 100%;
+                    box-sizing: border-box;
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 2%;
+
+                    .form-group {
+                        flex: 0 0 30%;
+                        padding: 0 !important;
+
+                        &:last-child {
+                            flex: 0 0 68%;
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // Content right — sidebar area (plugin info, version)
+            // -----------------------------------------------------------------
+            .awdp_content_right {
+                width: 100%;
+
+                .awdp_plugin_info {
+                    text-align: right;
+                    margin-top: 30px;
+
+                    // Label + toggle inline — flex row
+                    .form-group {
+                        display: flex;
+                        align-items: center;
+                        justify-content: flex-end;
+
+                        .form-label {
+                            line-height: 33px;
+                            padding-right: 25px;
+                            margin-top: 4px;
+                            margin-bottom: 5px;
+                            letter-spacing: 0.1px;
+                            text-align: right;
+                            font-size: 14px;
+                            color: #002257;
+                            font-weight: 600;
+                        }
+                    }
+
+                    .awdp_textbox {
+                        width: 100%;
+                        margin-top: 50px;
+                        max-width: 200px;
+                        margin-left: auto; // pushed to right without float
+
+                        &:first-child {
+                            margin-top: 40px;
+                        }
+
+                        h4 {
+                            font-size: 15px;
+                            font-weight: 600;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: normal;
+                            letter-spacing: 0.1px;
+                            text-align: right;
+                            color: #002257;
+                            margin: 0 0 10px 0;
+                        }
+
+                        p {
+                            opacity: 0.5;
+                            font-size: 14px;
+                            font-weight: normal;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: 22px;
+                            letter-spacing: 0.1px;
+                            text-align: right;
+                            color: #002257;
+                            margin: 0 0 15px 0;
+                        }
+
+                        a {
+                            opacity: 0.9;
+                            font-size: 14px;
+                            font-weight: normal;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: normal;
+                            letter-spacing: 0.1px;
+                            text-align: right;
+                            color: #002257;
+                            text-decoration: underline;
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // Rule listing & rule root views
+            // -----------------------------------------------------------------
+            #awdp_ui_root,
+            #awdp_ui_lists {
+                background: none;
+                width: 100%;
+
+                // Centred spinner shown while app bootstraps
+                .root_loader {
+                    position: relative;
+                    min-height: 100px;
+                    margin-top: 150px;
+                    padding-top: 50px;
+                    width: 100%;
+
+                    p {
+                        font-size: 14px;
+                        font-weight: 400;
+                        text-align: center;
+                        line-height: 50px;
+                        padding: 50px 0 0 0;
+                        margin: 0;
+                        color: #002257;
+                    }
+
+                    &:after {
+                        @include awdp-spinner(40px, #002257);
+                    }
+                }
+
+                .awdp_sec1 {
+                    height: 50px;
+                    width: 100%;
+                    background: rgb(255, 187, 170);
+                }
+
+                .width800 {
+                    max-width: 800px;
+                }
+
+                // ---- Listing table wrapper ----
+                .awdp_listing {
+                    padding: 1px;
+                    width: 100%;
+
+                    .awdp_list_table {
+                        background: #FFFFFF;
+                        box-shadow: -1px 1px 13px -3px rgba(0, 0, 0, 0.15);
+                        border-radius: 10px;
+                    }
+
+                    .wp-list-table {
+                        border-collapse: collapse;
+                        box-shadow: none;
+                        border: none;
+                        overflow: hidden;
+                        background: none;
+
+                        .awdp-column {
+                            width: 12%;
+                            color: #617697;
+                            font-size: 13px;
+                            font-weight: 600;
+                            line-height: 22px;
+
+                            &.small {
+                                width: 10%;
+                            }
+
+                            &.large {
+                                width: 17%;
+                            }
+
+                            &.xlarge {
+                                width: 20%;
+                            }
+
+                            &.xxxlarge {
+                                width: 50%;
+                            }
+
+                            &.xxlarge {
+                                width: 70%;
+                            }
+
+                            &.xsmall {
+                                width: 8%;
+                            }
+
+                            &.tiny {
+                                width: 7%;
+                            }
+
+                            &.micro {
+                                width: 5%;
+                            }
+
+                            &.nano {
+                                width: 2%;
+                            }
+                        }
+
+                        thead {
+                            background: none;
+
+                            tr {
+                                background: none;
+
+                                th {
+                                    color: rgba(12, 14, 51, 0.75);
+                                    padding: 20px 5px;
+                                    border: none;
+
+                                    &:first-child {
+                                        padding-left: 20px;
+                                    }
+
+                                    &.awdp_center_text {
+                                        width: 10%;
+                                    }
+                                }
+                            }
+                        }
+
+                        tbody {
+                            box-shadow: 0px 3px 5px rgba(12, 14, 51, 0.12);
+                            border-radius: 6px;
+                            background: #fff;
+                            overflow: hidden;
+
+                            tr {
+                                border-bottom: 1px solid rgba(12, 14, 51, 0.08);
+                                background: #fff;
+
+                                td {
+                                    color: #595959;
+                                    font-size: 13px;
+                                    line-height: 32px;
+                                    padding: 14px 5px 10px 5px;
+                                    position: relative;
+
+                                    a {
+                                        color: #595959;
+                                        font-size: 14px;
+                                        line-height: 24px;
+                                        display: inline-block;
+                                        font-weight: 600;
+
+                                        &:hover {
+                                            color: #888888;
+                                        }
+
+                                        &:focus {
+                                            box-shadow: none;
+                                            border: none;
+                                        }
+                                    }
+
+                                    span {
+                                        color: #7ad03a;
+                                        font-weight: 600;
+                                        background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+                                        width: 20px;
+                                        height: 20px;
+                                        margin: 5px 8px 0 0;
+                                        display: inline-block;
+
+                                        &.awdp_inactive {
+                                            color: #888888;
+                                        }
+
+                                        &.awdp_delete_rule {
+                                            background-position: -42px -5px;
+                                            cursor: pointer;
+                                        }
+
+                                        &.awdp_edit_rule {
+                                            background-position: -242px -5px;
+                                            cursor: pointer;
+                                        }
+
+                                        &.awdp_dupe_rule {
+                                            background-position: -373px -5px;
+                                            cursor: pointer;
+                                        }
+
+                                        &.awdp_draggable {
+                                            background-position: -605px -5px;
+                                            cursor: grab;
+                                            margin: 0 0 0 8px;
+                                            opacity: 0.6;
+                                        }
+                                    }
+
+                                    &:first-child {
+                                        padding-left: 20px;
+                                    }
+
+                                    &.nopadding {
+                                        padding: 0;
+                                    }
+                                }
+
+                                &:last-child {
+                                    border: none;
+                                }
+
+                                &:hover {
+                                    background: rgba(109, 113, 249, 0.05);
+
+                                    &>.awdp_badge_actions a {
+                                        visibility: visible;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Inline loader overlay (absolute — kept as-is)
+                    .awdp_loader {
+                        width: 100%;
+                        min-height: 100px;
+                        position: relative;
+
+                        &:after {
+                            @include awdp-spinner(34px, #1eb5ff);
+                        }
+                    }
+                }
+
+                // ---- Rule detail / edit view ----
+                .awdp_detail {
+                    position: relative;
+
+                    h1 {
+                        margin: 10px 0 25px 0;
+                        font-size: 24px;
+                        font-weight: 600;
+                    }
+
+                    .awdp_detail_top {
+                        width: 100%;
+                        display: none;
+
+                        h4 {
+                            font-size: 15px;
+                            font-weight: 600;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: 20px;
+                            letter-spacing: 0.1px;
+                            text-align: left;
+                            margin: 0 0 15px 0;
+                            padding: 0;
+                            color: #ff338a;
+                        }
+
+                        p {
+                            font-size: 13px;
+                            font-weight: normal;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: 20px;
+                            margin: 0 0 30px 0;
+                            padding: 0;
+                            letter-spacing: normal;
+                            text-align: left;
+                            color: #61799b;
+                        }
+                    }
+
+                    // Inline saved/error notification (absolute — kept as-is)
+                    .awpr_update_text {
+                        position: absolute;
+                        right: 0;
+                        top: 0;
+                        color: #2fc096;
+                        font-weight: 600;
+
+                        &.error {
+                            color: #c02f2f;
+                        }
+                    }
+
+                    // Tabs (no float — it's a block element, width:100% is enough)
+                    .react-tabs {
+                        border-radius: 5px;
+                        width: 100%;
+
+                        ul {
+                            margin: 0;
+
+                            &.react-tabs__tab-list {
+                                border-bottom: solid 2px #E7ECF4;
+                                margin-bottom: 30px;
+                            }
+
+                            .react-tabs__tab {
+                                display: inline-block;
+                                padding: 0;
+                                margin: 0 35px 0 0;
+                                cursor: pointer;
+                                font-size: 18px;
+                                font-weight: 600;
+                                font-style: normal;
+                                font-stretch: normal;
+                                line-height: 35px;
+                                letter-spacing: 0.1px;
+                                text-align: left;
+                                color: #5B7397;
+                                outline: none;
+                                top: 2px;
+                                position: relative;
+
+                                &.react-tabs__tab--selected {
+                                    color: #2196F3;
+                                    border-bottom: 2px solid #2196F3;
+                                }
+                            }
+                        }
+                    }
+
+                    .awdp_produc_detail {
+                        label {
+                            display: block !important;
+                        }
+                    }
+
+                    // ---- Tab panels / product detail panels ----
+                    .react-tabs__tab-panel,
+                    .awdp_produc_detail {
+
+                        &.awdp_padding {
+                            padding: 20px 0;
+                            box-shadow: 0 0 3px 0 rgba(0, 0, 0, 0.15);
+                            margin-top: 50px;
+                        }
+
+                        &.react-tabs__tab-panel--selected {
+                            padding: 0;
+                            background: none;
+                            max-width: none !important;
+                        }
+
+                        h2 {
+                            font-size: 18px;
+                            margin-bottom: 25px;
+                            padding: 0 30px;
+                            box-sizing: border-box;
+                        }
+
+                        h3 {
+                            font-size: 14px;
+                            font-weight: 600;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: 20px;
+                            margin: 0 0 10px 0;
+                            letter-spacing: 0.5px;
+                            text-align: left;
+                            color: #002257;
+                            box-sizing: border-box;
+                        }
+
+                        p {
+                            font-size: 13px;
+                            font-weight: normal;
+                            font-style: normal;
+                            margin: 0 0 10px 0;
+                            font-stretch: normal;
+                            line-height: 25px;
+                            letter-spacing: normal;
+                            text-align: left;
+                            color: #002257;
+                            box-sizing: border-box;
+
+                            &.infoMessage {
+                                padding-right: 0;
+                            }
+
+                            // Timestamp label — display: block replaces float: left
+                            &.infoTime {
+                                color: #0059ae;
+                                font-weight: 600;
+                                padding: 0;
+                                margin-bottom: 0;
+                                width: 100%;
+                                display: block;
+
+                                span {
+                                    font-weight: 400;
+                                    opacity: 0.7;
+                                }
+                            }
+                        }
+
+                        .awdp_discount_desc {
+                            margin-bottom: 30px;
+
+                            p {
+                                margin-bottom: 0;
+
+                                &.helpText {
+                                    margin-top: 0 !important;
+                                }
+                            }
+
+                            h3 {
+                                margin-top: 4px;
+                            }
+
+                            &.qn_desc {
+                                h3 {
+                                    padding: 0;
+                                }
+
+                                p {
+                                    padding: 0;
+                                    margin-bottom: 20px;
+                                }
+                            }
+                        }
+
+                        .awdp_productSelection,
+                        .awdp_dynamicRequest {
+                            .select-search-box {
+                                width: 95%;
+                            }
+                        }
+
+                        .awdp_dynamicRequest {
+                            .tax_group {
+                                max-width: 800px;
+                            }
+                        }
+
+                        .quantity_outter {
+                            position: relative;
+                            margin-bottom: 0;
+                        }
+
+                        // ---- .form-group ------------------------------------------
+                        .form-group {
+                            display: block;
+                            width: 100%;
+                            margin-bottom: 25px;
+                            padding: 0 30px;
+                            box-sizing: border-box;
+
+                            .date_group,
+                            .quantity_group,
+                            .cart_group {
+                                position: relative;
+                            }
+
+                            .date_group {
+                                margin-bottom: 20px;
+
+                                .errorDate {
+                                    display: none;
+                                }
+
+                                &:first-child .errorDate {
+                                    display: block;
+                                }
+                            }
+
+                            // Tax group actions (add/remove) pushed right
+                            .tax_group {
+                                margin-bottom: 20px;
+
+                                .awdp_tax_actions {
+                                    margin-left: auto;
+                                }
+                            }
+
+                            .quantity_group {
+                                margin-bottom: 25px;
+
+                                .awdp_add {
+                                    top: 50%;
+                                }
+
+                                &:first-child .awdp_add {
+                                    top: 72%;
+                                }
+                            }
+
+                            label {
+                                letter-spacing: 0.1px;
+                                text-align: left;
+                                color: #002257;
+                                font-size: 14px;
+                                font-weight: normal;
+                                font-style: normal;
+                                font-stretch: normal;
+                                line-height: 30px;
+                                margin-bottom: 5px;
+                                display: inline-block;
+                            }
+
+                            input[type="text"],
+                            input[type="number"] {
+                                @include awdp-input-base;
+
+                                &:focus {
+                                    border: 1px solid #1c9fd5;
+                                }
+
+                                &.errorField {
+                                    border: solid 1px red;
+                                }
+
+                                &:disabled {
+                                    background: #efefef;
+                                    opacity: 0.7;
+                                }
+                            }
+
+                            select {
+                                @include awdp-input-base;
+                                padding: 0 7px;
+                                font-size: 15px;
+                            }
+
+                            .DayPickerInput {
+                                position: relative;
+                                width: 100%;
+
+                                input {
+                                    width: 100%;
+                                    max-width: 300px;
+                                    padding: 0 6px;
+                                    outline: none;
+                                    box-sizing: border-box;
+                                    height: 42px;
+                                    border-radius: 3px;
+                                    -webkit-border-radius: 3px;
+                                    -moz-border-radius: 3px;
+                                    background-color: #ffffff;
+                                    border: solid 1px var(--awdp-border);
+                                    font-size: 15px;
+                                    color: #002257;
+                                }
+
+                                .DayPickerInput-OverlayWrapper {
+                                    top: 35px;
+                                }
+                            }
+
+                            &.awdp_repeat {
+                                >div>label {
+                                    display: block;
+                                }
+                            }
+
+                            // ---- Sub-group: two-column split inside form-group ----
+                            // Parent .form-group acts as flex container when it
+                            // has .sub-group direct children
+                            // We make every form-group that wraps sub-groups flex
+                            // by targeting the modifier class added in JSX:
+                            // Fallback: sub-groups are inline-block with widths
+
+                            .sub-group {
+                                display: inline-block;
+                                vertical-align: top;
+                                width: 49%;
+                                box-sizing: border-box;
+                                margin-right: 0;
+
+                                &:last-child {
+                                    margin-right: 0;
+                                }
+
+                                .form-group {
+                                    padding: 0;
+                                    margin: 0;
+                                }
+
+                                p.infoMessage {
+                                    margin: 0;
+                                    margin-top: 30px;
+                                    line-height: 42px;
+                                }
+                            }
+
+                            // One-half splits
+                            .one-bytwo {
+                                display: inline-block;
+                                vertical-align: top;
+                                width: 49%;
+                                margin-right: 2%;
+                                box-sizing: border-box;
+
+                                &:last-child {
+                                    margin-right: 0;
+                                }
+                            }
+
+                            // One-fourth splits
+                            .one-forth {
+                                display: inline-block;
+                                vertical-align: top;
+                                width: 24%;
+                                margin-right: 1%;
+                                box-sizing: border-box;
+
+                                &:last-child {
+                                    margin-right: 0;
+                                }
+                            }
+
+                            .awdp_repeat_item {
+                                position: relative;
+                                margin-bottom: 20px;
+                            }
+
+                            // Dashed separator between groups
+                            .groupSep {
+                                position: relative;
+                                margin: 20px 0;
+                                width: 100%;
+
+                                &:before {
+                                    content: '';
+                                    position: absolute;
+                                    border-bottom: 1px dashed #c9d2dd;
+                                    height: 1px;
+                                    width: 100%;
+                                    top: 50%;
+                                    margin-top: -0.5px;
+                                }
+
+                                .awdp_selectList {
+                                    width: 100px;
+                                    margin: 0 auto;
+                                }
+                            }
+
+                            // React-select styled container overrides
+                            .lciMme,
+                            .iYLKOj {
+                                background-color: #ffffff;
+                                border: solid 1px var(--awdp-border);
+                                font-size: 13px;
+                                color: #002257;
+                                padding: 0 7px;
+                                height: 42px;
+                                box-sizing: border-box;
+                                outline: none;
+
+                                .zUyMR {
+                                    .css-dnjv80 {
+                                        height: 40px;
+                                        padding: 0;
+
+                                        .css-1g6gooi {
+                                            height: 38px;
+                                        }
+
+                                        .css-s1rjxz {
+                                            font-size: 13px;
+                                            color: #002257;
+                                        }
+                                    }
+
+                                    .css-3f7bwi {
+                                        margin-top: 0;
+                                    }
+                                }
+                            }
+
+                            // Three-column date row (from/to date + operator)
+                            .day_onethird {
+                                display: inline-block;
+                                vertical-align: top;
+                                width: 31%;
+                                margin-right: 1%;
+                                box-sizing: border-box;
+
+                                &:first-child {
+                                    width: 35%;
+                                }
+
+                                &:last-child {
+                                    margin-right: 0;
+                                }
+
+                                input {
+                                    width: 100%;
+                                }
+                            }
+
+                            // Quantity wrap — inner sub-groups
+                            .quantity_wrap {
+                                width: 100%;
+
+                                .quantity-discount-fields {
+                                    display: flex;
+                                    flex-wrap: wrap;
+                                    gap: 2%;
+
+                                    .sub-group {
+                                        width: 49% !important;
+                                        display: inline-block;
+                                        vertical-align: top;
+
+                                        &:last-child {
+                                            margin-right: 0;
+                                        }
+
+                                        .sub-group {
+                                            width: 49%;
+                                            display: inline-block;
+                                            vertical-align: top;
+
+                                            &:last-child {
+                                                margin-left: 2%;
+                                            }
+                                        }
+                                    }
+
+                                }
+
+
+                            }
+
+                            &.quantity_details {
+                                margin-bottom: 40px;
+                            }
+
+                            &.calc_type {
+                                .quantity_wrap {
+                                    width: 92%;
+                                }
+
+                                .helpText {
+                                    padding: 0;
+                                    line-height: 18px;
+                                    margin: 0;
+                                    padding-top: 10px;
+                                }
+                            }
+
+                            &.help-group .helpText {
+                                padding: 0;
+                                margin-top: 10px;
+                            }
+                        }
+
+                        // ---- end .form-group ------------------------------------
+
+                        // ---- Datepicker wrappers ----
+                        .react-datepicker-wrapper {
+                            display: block;
+
+                            .react-datepicker__input-container {
+                                display: block;
+                                position: relative;
+
+                                input {
+                                    width: 100%;
+                                    padding-right: 36px;
+
+                                    &:disabled {
+                                        background: #efefef;
+                                        opacity: 0.7;
+                                    }
+                                }
+
+                                // Calendar icon (absolute — kept as-is)
+                                &:after {
+                                    content: '';
+                                    display: block;
+                                    position: absolute;
+                                    width: 17px;
+                                    height: 19px;
+                                    right: 10px;
+                                    top: 11px;
+                                    background: url(../../../assets/images/scheduler-icons.png) no-repeat;
+                                    background-position: -7px -6px;
+                                    pointer-events: none;
+                                }
+
+                                &:has(.react-datepicker__close-icon) {
+                                    input {
+                                        padding-right: 56px;
+                                    }
+
+                                    &:after {
+                                        right: 32px;
+                                    }
+                                }
+
+                                .react-datepicker__close-icon {
+                                    right: 6px;
+                                    padding: 0;
+                                    height: 42px;
+
+                                    &::after {
+                                        background-color: #898989;
+                                        font-size: 13px;
+                                        padding: 0;
+                                        width: 16px;
+                                        height: 16px;
+                                        line-height: 16px;
+                                    }
+                                }
+                            }
+                        }
+
+                        .react-datepicker-popper {
+                            .react-datepicker {
+                                font-family: inherit;
+                                border: none;
+                                padding: 15px 12px 10px;
+                                border-radius: 3px;
+                                box-shadow: 0px 3px 24px rgba(0, 0, 0, 0.09);
+
+                                .react-datepicker__navigation {
+                                    top: 20px !important;
+                                    height: 8px !important;
+                                    width: 8px !important;
+                                    padding: 0 !important;
+                                    background: none !important;
+                                    border: none !important;
+
+                                    .react-datepicker__navigation-icon {
+                                        display: none !important;
+                                    }
+                                }
+
+                                .react-datepicker__navigation--next {
+                                    right: 20px !important;
+                                    border: solid #898989 !important;
+                                    border-width: 0 1.5px 1.5px 0 !important;
+                                    width: 8px !important;
+                                    height: 8px !important;
+                                    padding: 0 !important;
+                                    transform: rotate(-45deg) !important;
+                                    -webkit-transform: rotate(-45deg) !important;
+                                }
+
+                                .react-datepicker__navigation--previous {
+                                    left: 20px !important;
+                                    border: solid #898989 !important;
+                                    border-width: 0 1.5px 1.5px 0 !important;
+                                    width: 8px !important;
+                                    height: 8px !important;
+                                    padding: 0 !important;
+                                    transform: rotate(135deg) !important;
+                                    -webkit-transform: rotate(135deg) !important;
+                                }
+
+                                .react-datepicker__header {
+                                    border-radius: 0;
+                                    border-top-left-radius: 3px;
+                                    border-top-right-radius: 3px;
+                                    border: none;
+                                    height: 50px;
+                                    background: #fff !important;
+                                    padding-bottom: 10px;
+
+                                    .react-datepicker__day-name,
+                                    .react-datepicker-time__header {
+                                        color: rgba(0, 0, 0, 0.38);
+                                        font-weight: 500;
+                                        font-size: 12px;
+                                        line-height: 14px;
+                                    }
+
+                                    .react-datepicker__current-month {
+                                        font-weight: 500;
+                                        font-size: 12px;
+                                        line-height: 24px;
+                                        color: rgba(0, 0, 0, 0.54);
+                                        margin-bottom: 5px;
+                                    }
+
+                                    .react-datepicker__day-name,
+                                    .react-datepicker__day,
+                                    .react-datepicker__time-name {
+                                        font-size: 12px !important;
+                                        width: 25px;
+                                        line-height: 25px;
+                                        text-align: center;
+                                        font-weight: 500;
+                                        margin: 4px;
+                                        color: rgba(0, 0, 0, 0.38);
+                                    }
+
+                                    &.react-datepicker__header--time {
+                                        line-height: 45px;
+                                        padding-bottom: 0;
+                                    }
+                                }
+
+                                .react-datepicker__month {
+                                    .react-datepicker__day--keyboard-selected {
+                                        border-radius: 50%;
+                                        background-color: #6D71F9;
+                                    }
+
+                                    .react-datepicker__day-name,
+                                    .react-datepicker__day,
+                                    .react-datepicker__time-name {
+                                        font-size: 12px !important;
+                                        width: 25px;
+                                        line-height: 25px;
+                                        text-align: center;
+                                        font-weight: 400;
+                                        margin: 4px;
+                                        border-radius: 50%;
+                                        color: rgba(0, 0, 0, 0.868);
+
+                                        &.react-datepicker__day--in-range,
+                                        &.react-datepicker__day--today,
+                                        &.react-datepicker__day--selected,
+                                        &:hover {
+                                            color: #fff;
+                                        }
+                                    }
+
+                                    .react-datepicker__day--today {
+                                        background-color: #b6b6c1;
+                                    }
+                                }
+
+                                .react-datepicker__time-container {
+                                    border-left: 1px solid #1a3868;
+                                }
+
+                                &.react-datepicker--time-only {
+                                    .react-datepicker__time-container {
+                                        border-left: none;
+                                    }
+                                }
+                            }
+
+                            .react-datepicker__month {
+                                .react-datepicker__day--outside-month {
+                                    opacity: .4;
+                                }
+                            }
+
+                            .react-datepicker__time {
+                                border-radius: 3px;
+
+                                .react-datepicker__time-box {
+                                    .react-datepicker__time-list {
+                                        .react-datepicker__time-list-item {
+                                            height: auto;
+                                            margin-bottom: 0;
+                                        }
+                                    }
+                                }
+                            }
+
+                            .react-datepicker__triangle {
+                                display: none !important;
+                            }
+
+                            &::-webkit-scrollbar {
+                                width: 6px;
+                            }
+
+                            &::-webkit-scrollbar-track {
+                                background-color: red;
+                            }
+
+                            &::-webkit-scrollbar-thumb {
+                                background-color: green;
+                            }
+                        }
+
+                        .react-datepicker-popper[data-placement^="bottom"] {
+                            margin-top: 2px;
+                        }
+
+                        .react-datepicker-popper[data-placement^="top"] {
+                            margin-bottom: 2px;
+                        }
+
+                        a {
+                            text-decoration: none;
+                            font-weight: 600;
+                        }
+
+                        // ---- .awdp_repeat rows (scheduler / qty / condition rows) ----
+                        // Changed from float: left on children to flex on parent
+                        .awdp_repeat {
+                            width: 81%;
+                            display: flex;
+                            flex-direction: row;
+                            align-items: flex-start;
+                            flex-wrap: wrap;
+                            gap: 1%;
+                            margin-bottom: 20px;
+
+                            .awdp_onethird {
+                                flex: 0 0 25%;
+
+                                &:first-child {
+                                    flex: 0 0 40%;
+                                }
+
+                                &:last-child {
+                                    flex: 0 0 33%;
+                                }
+
+                                .awdp_twocolomn {
+                                    input {
+                                        width: 48%;
+                                        margin: 0 1%;
+                                    }
+
+                                    .awdp_dynamic_value {
+                                        position: relative;
+                                        padding-top: 15px;
+
+                                        label {
+                                            position: absolute;
+                                            top: -8px;
+                                            font-size: 12px;
+                                            line-height: 12px;
+                                        }
+                                    }
+                                }
+                            }
+
+                            .awdp_half {
+                                flex: 0 0 48%;
+                                position: relative;
+
+                                .errorDate {
+                                    position: absolute;
+                                    top: 0;
+                                    right: 0;
+                                    font-size: 12px;
+                                    color: #c02f2f;
+                                    padding: 0;
+                                }
+                            }
+
+                            &.taxonomy_repeat {
+                                flex: 1;
+                                width: auto;
+                                margin-bottom: 0;
+                            }
+
+                            &.date_repeat {
+                                width: 92%;
+                                margin-bottom: 0;
+                                gap: 2%;
+
+                                .awdp_half {
+                                    flex: 0 0 49%;
+                                    margin: 0;
+                                }
+
+                                .form-label {
+                                    display: block;
+                                    font-size: 12px;
+                                    line-height: 20px;
+                                }
+
+                                .react-datepicker-wrapper {
+                                    flex: 0 0 49%;
+                                    margin-bottom: 12px;
+                                }
+
+                                .awdp_selectList {
+                                    flex: 0 0 49%;
+                                    position: relative;
+
+                                    input::-webkit-calendar-picker-indicator {
+                                        display: none !important;
+                                    }
+
+                                    input {
+                                        @include awdp-input-base;
+                                        width: 100% !important;
+                                        border: solid 1px var(--awdp-border) !important;
+                                        border-radius: 3px !important;
+                                        height: 42px !important;
+                                        padding: 0 7px !important;
+                                        padding-right: 30px !important;
+                                        background-color: #ffffff !important;
+
+                                        &.errorField {
+                                            border: solid 1px red !important;
+                                        }
+
+                                        &:disabled {
+                                            background: #efefef !important;
+                                            opacity: 0.7;
+                                            cursor: not-allowed;
+                                        }
+                                    }
+
+                                    // Clock icon for time-select (absolute — kept as-is)
+                                    &:after {
+                                        content: '';
+                                        display: block;
+                                        position: absolute;
+                                        width: 18px;
+                                        height: 19px;
+                                        right: 9px;
+                                        top: 11px;
+                                        background: url(../../../assets/images/scheduler-icons.png) no-repeat;
+                                        background-position: -40px -6px;
+                                    }
+
+                                    .awdp_discount__indicators {
+                                        visibility: hidden;
+                                    }
+                                }
+                            }
+
+                            &.range_picker {
+                                width: 95%;
+                                margin-bottom: 0;
+
+                                .awdp_half {
+                                    display: flex;
+                                    flex-direction: row;
+                                    flex-wrap: wrap;
+                                    gap: 2%;
+
+                                    .form-label {
+                                        display: block;
+                                        margin-bottom: 0;
+                                    }
+
+                                    .form-group {
+                                        flex: 0 0 49%;
+                                        padding: 0;
+                                        margin-bottom: 0;
+                                    }
+
+                                    .range_dis_type {
+                                        flex: 0 0 49%;
+                                    }
+                                }
+                            }
+
+                            &.cart_picker {
+                                width: 95%;
+
+                                .awdp_half {
+                                    .form-label {
+                                        display: block;
+                                        margin-bottom: 0;
+                                    }
+
+                                    .form-group {
+                                        padding: 0;
+                                    }
+                                }
+
+                                .awdp_onethird {
+                                    flex: 0 0 33%;
+
+                                    &:last-child {
+                                        flex: 0 0 32%;
+                                    }
+
+                                    .form-group {
+                                        padding: 0;
+                                    }
+                                }
+                            }
+
+                            // Taxonomy condition row — different column widths
+                            &.taxonomy_repeat {
+                                .awdp_onethird {
+                                    flex: 0 0 18%;
+
+                                    &:first-child {
+                                        flex: 0 0 20%;
+                                    }
+
+                                    &:last-child {
+                                        flex: 0 0 58%;
+                                    }
+
+                                    &.widfull {
+                                        flex: 0 0 79%;
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- end .awdp_repeat ----
+
+                        // Tax action buttons — flex row
+                        .awdp_tax_actions {
+                            display: flex;
+                            align-items: center;
+
+                            .awdp_remove {
+                                right: 0 !important;
+                            }
+                        }
+
+                        // Condition group container
+                        .group {
+                            .awdp_group {
+                                position: relative;
+                                margin-bottom: 25px;
+                                display: flex;
+                                align-items: center;
+
+                                .awdp_repeat {
+                                    margin-bottom: 0;
+                                }
+                            }
+
+                            .awdp_removetext {
+                                font-size: 12px;
+                                line-height: 20px;
+                            }
+
+                            .awdp_dynamic_value {
+                                position: relative;
+                                padding-top: 15px;
+                                max-width: 92%;
+
+                                label {
+                                    position: absolute;
+                                    top: -8px;
+                                    font-size: 12px;
+                                    line-height: 12px;
+                                }
+                            }
+                        }
+
+                        .awdp_dynamic_value {
+                            width: 96%;
+                            margin-bottom: 20px;
+
+                            input {
+                                margin: 5px 0;
+                                width: 100%;
+                            }
+                        }
+
+                        // ---- Add / Remove row buttons ----
+                        // Changed from float + position:relative top:50% to inline-flex
+                        button.awdp_add {
+                            position: relative !important;
+                            display: inline-flex;
+                            align-items: center;
+                            font-weight: 500;
+                            font-size: 15px;
+                            line-height: 24px;
+                            color: #1597FF;
+                            width: fit-content !important;
+                            height: 24px !important;
+                            background: none !important;
+                            margin: 0 !important;
+                            border: none;
+                            padding: 0;
+                            cursor: pointer;
+
+                            // Remove button pushed right
+                            &.awdp_remove {
+                                margin-left: auto;
+
+                                &::before {
+                                    background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+                                    content: '';
+                                    height: 22px;
+                                    width: 22px;
+                                    margin-right: 0;
+                                    flex-shrink: 0;
+                                    background-position: -42px -4px;
+                                }
+                            }
+
+                            // Plus icon — flex child, no positioning needed
+                            &::before {
+                                background: url(../../../assets/images/image-actions.png) no-repeat;
+                                content: '';
+                                height: 22px;
+                                width: 22px;
+                                margin-right: 7px;
+                                flex-shrink: 0;
+                                background-position: -26px 0;
+                            }
+
+                            &.sch_add {
+                                margin-bottom: 15px !important;
+                            }
+                        }
+
+                        button.awdp_addgroup {
+                            width: 160px;
+                            height: 42px;
+                            border-radius: 5px;
+                            background-color: #1597FF;
+                            font-size: 15px;
+                            font-weight: 600;
+                            font-style: normal;
+                            font-stretch: normal;
+                            line-height: normal;
+                            letter-spacing: 0.1px;
+                            text-align: center;
+                            color: #fff;
+                            border: none;
+                            cursor: pointer;
+                            outline: none;
+                            margin-top: 20px;
+                        }
+
+                        button.awdp_removegroup {
+                            width: 110px;
+                            height: 25px;
+                            line-height: 20px;
+                            border-radius: 3px;
+                            background: #fff;
+                            border: solid 1px #ff0000;
+                            font-size: 12px;
+                            font-weight: 700;
+                            font-style: normal;
+                            font-stretch: normal;
+                            letter-spacing: 0.1px;
+                            text-align: center;
+                            color: #ff0000;
+                            cursor: pointer;
+                            outline: none;
+                            opacity: 0.6;
+                        }
+
+                        .awdp_relation {
+                            width: 10%;
+                            margin-left: 9px;
+                        }
+
+                        &.awdp_pl_detail {
+                            .awdp_field_group {
+                                border: none;
+                                padding-bottom: 0;
+                                margin-bottom: 15px;
+                            }
+                        }
+
+                        // Overlay loader (absolute — kept as-is)
+                        .awdp_loader {
+                            @include awdp-loader-panel;
+
+                            &:after {
+                                @include awdp-spinner(60px, #1eb5ff);
+                            }
+
+                            &.awdp_details_page {
+                                top: 130px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // Settings panel
+            // -----------------------------------------------------------------
+            #awdp_ui_settings {
+                background: none;
+                width: 100%;
+
+                .awdp_content_left {
+                    .awdp_settings {
+                        background-color: #ffffff;
+                        top: -3px;
+                        overflow: hidden;
+                        position: relative;
+                        padding: 0;
+                        -webkit-box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                        -moz-box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                        box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                        border-radius: 10px;
+
+                        // Settings tab UI: sidebar (25%) + content (75%)
+                        // Changed from two floated children to a flex row
+                        display: flex;
+                        flex-direction: row;
+                        align-items: stretch;
+
+                        .form-group {
+                            display: block;
+                            width: 100%;
+                            margin-bottom: 30px;
+                            padding: 0 30px;
+                            box-sizing: border-box;
+
+                            .form-group {
+                                padding: 0;
+                                margin-bottom: 0;
+                                width: 50%;
+
+                                textarea {
+                                    width: 100%;
+                                    resize: none;
+                                    height: 90px;
+                                    border-radius: 3px;
+                                    -webkit-border-radius: 3px;
+                                    -moz-border-radius: 3px;
+                                    background-color: #ffffff;
+                                    border: solid 1px var(--awdp-border);
+                                    font-size: 13px;
+                                    color: #002257;
+                                    padding: 5px 6px;
+                                }
+                            }
+
+                            label {
+                                letter-spacing: 0.1px;
+                                text-align: left;
+                                font-style: normal;
+                                font-stretch: normal;
+                                line-height: 21px;
+                                margin-bottom: 10px;
+                                color: #617697;
+                                font-size: 14px;
+                                font-weight: 600;
+                                display: block;
+                            }
+
+                            .wdp-new {
+                                font-size: 8px;
+                                padding: 1px 8px;
+                                background: #f73d4f;
+                                border-radius: 20px;
+                                color: #fff;
+                                margin-left: 10px;
+                                line-height: 12px;
+                                display: inline-block;
+                                vertical-align: top;
+                                margin-top: 3px;
+                                text-indent: 0;
+                            }
+
+                            input[type="text"],
+                            input[type="number"] {
+                                @include awdp-input-base;
+
+                                &.errorField {
+                                    border: solid 1px red;
+                                }
+
+                                &:disabled {
+                                    background: #efefef;
+                                    opacity: 0.7;
+                                }
+                            }
+
+                            // Toggle + label inline
+                            &.display_message {
+                                display: flex;
+                                align-items: center;
+
+                                .defaultText {
+                                    line-height: 33px;
+                                    margin-top: 10px;
+                                    font-size: 13px;
+                                }
+                            }
+
+                            // Four-column setting row
+                            &.four-column {
+                                display: flex;
+                                flex-direction: row;
+                                gap: 1%;
+
+                                .form-group {
+                                    flex: 0 0 24.25%;
+
+                                    .form-group {
+                                        flex: none;
+                                        width: 100%;
+                                        margin: 0;
+                                    }
+
+                                    &:last-child {
+                                        margin-right: 0;
+                                    }
+                                }
+                            }
+
+                            // Three-column setting row
+                            &.three-column {
+                                display: flex;
+                                flex-direction: row;
+                                gap: 1%;
+
+                                .form-group {
+                                    flex: 0 0 32.66%;
+
+                                    .form-group {
+                                        flex: none;
+                                        width: 100%;
+                                        margin: 0;
+                                    }
+
+                                    &:last-child {
+                                        margin-right: 0;
+                                    }
+                                }
+                            }
+
+                            &.message_field {
+                                .form-group {
+                                    width: 100%;
+
+                                    textarea {
+                                        @include awdp-input-base;
+                                        padding: 5px 7px;
+                                        height: auto;
+                                        line-height: 24px;
+                                        resize: none;
+
+                                        &:disabled {
+                                            background: #efefef;
+                                            opacity: 0.7;
+                                        }
+                                    }
+                                }
+                            }
+
+                            .awdp_selectList {
+                                padding: 0;
+                                margin-bottom: 0;
+                                width: 50%;
+                            }
+
+                            .helpTextSettings {
+                                padding: 0;
+                                margin: 0;
+                                line-height: 30px;
+                                color: #0059ae;
+                                font-size: 13px;
+                                clear: both;
+
+                                span {
+                                    opacity: 0.7;
+                                    user-select: none;
+                                    -webkit-user-select: none;
+                                    -khtml-user-select: none;
+                                    -moz-user-select: none;
+                                    -ms-user-select: none;
+                                }
+                            }
+
+                            &.settings-message {
+                                .form-group {
+                                    width: 100%;
+                                }
+
+                                .defaultText {
+                                    margin: 0;
+                                    font-size: 13px;
+                                    line-height: 30px;
+                                }
+                            }
+
+                            .twitter-picker {
+                                box-shadow: none !important;
+                                width: 100% !important;
+
+                                div {
+                                    padding: 0 !important;
+                                }
+
+                                input {
+                                    padding: 0 0 0 8px;
+                                    border: solid 1px var(--awdp-border);
+                                    height: 27px !important;
+                                }
+
+                                span div {
+                                    -webkit-box-shadow: 0 0 3px 0 rgba(0, 0, 0, 0.75);
+                                    -moz-box-shadow: 0 0 3px 0 rgba(0, 0, 0, 0.75);
+                                    box-shadow: 0 0 3px 0 rgba(0, 0, 0, 0.75);
+                                }
+                            }
+
+                            h3 {
+                                font-size: 16px;
+                                font-weight: 600;
+                                font-style: normal;
+                                font-stretch: normal;
+                                letter-spacing: 0.1px;
+                                color: #002257;
+                                margin: 0 0 30px 0;
+                            }
+
+                            .off-desc {
+                                padding: 0;
+                                margin: 0;
+                                position: relative;
+                                top: -10px;
+                                margin-bottom: 15px;
+                                letter-spacing: 0.1px;
+                                text-align: left;
+                                font-weight: normal;
+                                font-style: normal;
+                                font-stretch: normal;
+                                line-height: 24px;
+                                color: #617697;
+                                font-size: 13px;
+                            }
+                        }
+
+                        // defaultText label (next to toggle)
+                        .defaultText {
+                            display: inline-flex;
+                            align-items: center;
+                            margin: 0 0 0 20px;
+                            padding: 0;
+                            color: #0059ae;
+                            font-size: 13px;
+                            user-select: none;
+                            -webkit-user-select: none;
+                            -khtml-user-select: none;
+                            -moz-user-select: none;
+                            -ms-user-select: none;
+
+                            span {
+                                opacity: 0.7;
+                            }
+
+                            &.marginTop {
+                                margin-top: 28px;
+                            }
+                        }
+
+                        .awdp_save_changes {
+                            .btn {
+                                @include awdp-btn-base;
+                                background-color: #2196F3;
+                                padding: 0 30px;
+                                color: #ffffff;
+                            }
+                        }
+
+                        .react-toggle {
+                            margin-top: 10px;
+                        }
+
+                        // Settings sidebar nav (25%) — flex child
+                        .react-tabs__tab-list {
+                            flex: 0 0 25%;
+                            position: relative;
+                            z-index: 1;
+                            margin: 0;
+                            padding: 20px 0;
+
+                            li {
+                                height: 52px;
+                                line-height: 52px;
+                                margin: 0 15px;
+                                cursor: pointer;
+                                font-size: 15px;
+                                color: #31437B;
+                                border: none;
+                                outline: none;
+                                border-radius: 6px;
+                                text-indent: 15px;
+                                position: relative;
+                                transition: font-size 4s 2s;
+
+                                &.react-tabs__tab--selected {
+                                    background: #fff;
+                                    -webkit-box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                                    -moz-box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                                    box-shadow: 0px 2px 14px 0px rgba(11, 23, 49, 0.15);
+                                    font-weight: 500;
+                                }
+
+                                .wdp-new {
+                                    font-size: 8px;
+                                    padding: 1px 8px;
+                                    background: #f73d4f;
+                                    border-radius: 20px;
+                                    color: #fff;
+                                    margin-left: 10px;
+                                    line-height: 12px;
+                                    display: inline-block;
+                                    vertical-align: middle;
+                                    margin-top: -2px;
+                                    text-indent: 0;
+                                }
+                            }
+                        }
+
+                        // Settings content panel (75%) — flex child
+                        .react-tabs__tab-panel {
+                            flex: 1;
+
+                            &.react-tabs__tab-panel--selected {
+                                padding: 20px 0;
+                            }
+                        }
+
+                        // Sidebar background via absolute pseudo-element (not layout)
+                        &:before {
+                            background: #F4F9FD;
+                            width: 25%;
+                            content: '';
+                            position: absolute;
+                            top: 0;
+                            bottom: 0;
+                            left: 0;
+                            height: 100%;
+                            border-right: solid 1px #E7ECF4;
+                        }
+
+                        // Full-panel overlay loader
+                        .awdp_contentLoader {
+                            @include awdp-loader-panel;
+                            border-radius: 0;
+
+                            &:after {
+                                @include awdp-spinner(60px, #1eb5ff);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // Placeholder text
+            // -----------------------------------------------------------------
+            ::-webkit-input-placeholder {
+                opacity: 0.7;
+                font-size: 13px;
+                color: #8091ab;
+            }
+
+            ::-moz-placeholder {
+                opacity: 0.7;
+                font-size: 13px;
+                color: #8091ab;
+            }
+
+            :-ms-input-placeholder {
+                opacity: 0.7;
+                font-size: 13px;
+                color: #8091ab;
+            }
+
+            :-moz-placeholder {
+                opacity: 0.7;
+                font-size: 13px;
+                color: #8091ab;
+            }
+
+            // -----------------------------------------------------------------
+            // React-Select — shared custom dropdown styles
+            // -----------------------------------------------------------------
+            .awdp_selectList {
+
+                .css-bl6clz,
+                .css-3esr4u-a11yText {
+                    height: 42px;
+                    border: none;
+                    display: none !important;
+                }
+
+                .awdp_discount__control {
+                    border-radius: var(--awdp-radius-sm) !important;
+                    -webkit-border-radius: 3px;
+                    -moz-border-radius: 3px;
+                    background-color: #ffffff;
+                    padding: 0;
+                    border: solid 1px var(--awdp-border);
+                    font-size: 13px;
+                    color: #002257;
+                    box-shadow: none !important;
+                    min-height: 40px;
+
+                    .awdp_discount__value-container {
+                        padding: 3px 25px 3px 7px;
+                        line-height: 30px;
+                        box-sizing: border-box;
+
+                        .awdp_discount__single-value {
+                            position: relative;
+                            top: 0;
+                            line-height: 28px;
+                            transform: translateY(0);
+                        }
+
+                        .awdp_discount__multi-value {
+                            border-radius: 5px !important;
+                            border: solid 1px #1eb5ff !important;
+                            background-color: rgba(177, 227, 250, 0.3) !important;
+                            color: #002257 !important;
+                            height: 28px !important;
+                            line-height: 28px !important;
+                            margin: 0 !important;
+
+                            .awdp_discount__multi-value__label {
+                                height: 28px !important;
+                                line-height: 26px !important;
+                                padding: 0 0 0 5px !important;
+                            }
+
+                            .awdp_discount__multi-value__remove {
+                                height: 18px !important;
+                                width: 16px !important;
+                                padding: 0 !important;
+                                margin: 4px 2px 4px 3px !important;
+                                border-radius: 3px;
+                                text-align: center;
+                                cursor: pointer;
+
+                                svg {
+                                    color: #7facb3;
+                                    width: 15px;
+                                    margin: 0 auto;
+                                }
+
+                                &:hover {
+                                    background: #1eb5ff !important;
+
+                                    svg {
+                                        color: #fff;
+                                    }
+                                }
+                            }
+                        }
+
+                        .css-1g6gooi {
+                            position: relative;
+                            top: 0;
+                            height: 28px !important;
+                            margin: 0;
+                            padding: 0;
+
+                            .awdp_discount__input {
+                                height: 28px !important;
+                                margin: 0;
+                                padding: 0;
+
+                                input {
+                                    height: 28px !important;
+                                    line-height: 28px !important;
+                                    padding: 0;
+                                    min-height: auto;
+                                    outline: none !important;
+                                    border: none !important;
+                                    box-shadow: none !important;
+                                }
+                            }
+                        }
+
+                        &.awdp_discount__value-container--is-multi {
+                            display: flex;
+                            flex-wrap: wrap;
+                            align-items: center;
+                            align-content: flex-start;
+                            gap: 6px;
+                            padding: 6px 50px 6px 7px;
+                        }
+                    }
+
+                    .awdp_discount__indicators {
+                        min-height: auto !important;
+                        align-self: auto !important;
+                        line-height: 40px;
+                        padding-right: 5px;
+                        top: 0;
+                        right: 0;
+                        position: absolute;
+
+                        .awdp_discount__indicator {
+                            height: 40px !important;
+                            display: inline-block;
+                            line-height: 40px;
+                            padding: 5px 3px;
+                            color: rgba(88, 115, 149, 0.32) !important;
+
+                            &.awdp_discount__loading-indicator {
+                                span {
+                                    position: relative;
+                                    border-radius: 50%;
+                                    height: 5px;
+                                    width: 5px;
+                                    top: 50%;
+                                    transform: translateY(-50%);
+                                    background: #157db0;
+                                }
+                            }
+                        }
+
+                        .awdp_discount__indicator-separator {
+                            margin: 0 !important;
+                            display: none;
+                        }
+
+                        svg {
+                            cursor: pointer;
+                            height: 18px;
+                            width: 15px;
+                            fill: #9a9a9a;
+                            position: relative;
+                            top: 0;
+                        }
+                    }
+
+                    &.awdp_discount__control--menu-is-open {
+                        border-bottom-right-radius: 0;
+                        border-bottom-left-radius: 0;
+                        border-bottom: 1px solid #eee;
+                    }
+
+                    &.awdp_discount__control--is-disabled {
+                        background: #efefef;
+                        opacity: 0.7;
+                    }
+                }
+
+                .awdp_discount__menu {
+                    margin: 0;
+                    border-top-left-radius: 0;
+                    border-top-right-radius: 0;
+                    background-color: #ffffff;
+                    border: solid 1px rgba(88, 115, 149, 0.5);
+                    border-radius: 0 0 3px 3px;
+                    border-top: none;
+                    box-shadow: none;
+                    top: 98%;
+
+                    .awdp_discount__menu-list {
+                        padding: 0;
+
+                        .awdp_discount__option {
+                            cursor: pointer;
+                            padding: 0 7px;
+                            margin: 0;
+                            font-size: 13px;
+                            line-height: 40px;
+                            border-top: #eee 1px solid;
+
+                            &.awdp_discount__option--is-selected {
+                                background: #f1f8fb;
+                                color: #0273b5;
+                            }
+
+                            &.awdp_discount__option--is-focused {
+                                background: #f5f5f5;
+                                color: #0273b5;
+                            }
+                        }
+
+                        .awdp_discount__menu-notice {
+                            font-size: 13px;
+                        }
+
+                        .awdp_discount__group {
+                            padding: 0;
+
+                            .awdp_discount__group-heading {
+                                font-weight: 600 !important;
+                                color: #444;
+                                cursor: auto;
+                                font-size: 13px !important;
+                                padding: 2px 10px;
+                                line-height: 40px;
+                                text-transform: none;
+                            }
+
+                            .awdp_discount__option {
+                                padding: 2px 20px;
+                                margin: 0;
+                                font-size: 13px;
+                                border-top: #eee 1px solid;
+                            }
+                        }
+                    }
+                }
+
+                &.awdp_fullwidth {
+                    width: 100% !important;
+                }
+            }
+
+            @keyframes spinner {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+        }
+    }
+
+    .awdp_background {
+        background-color: rgba(177, 227, 250, 0.1);
+    }
+}
+
+
+// ============================================================
+// Listing & detail page layout overrides
+// ============================================================
+
+.toplevel_page_awdp_admin_ui,
+.pricing-rules_page_awdp_admin_product_lists {
+    .awdp_content_left {
+        width: 100% !important;
+    }
+
+    .awdp_content_main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+
+        .awdp_left_wrap {
+            width: 100%;
+        }
+
+        .awdp_right_wrap {
+            width: 100%;
+            bottom: 50px !important;
+            position: -webkit-sticky !important;
+            position: sticky !important;
+
+            .awdp_field_group {
+                margin-bottom: 0;
+                background: rgba(255, 255, 255, .8);
+            }
+
+            // Save / delete button pair — flex row
+            .awdp_save_changes {
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+
+                .btn-secondary {
+                    background: url(../../../assets/images/delete.svg) no-repeat !important;
+                    background-position: center !important;
+                    height: 42px !important;
+                    width: 30% !important;
+                    padding: 0 !important;
+                    margin: 8px 0 !important;
+                    background-size: 23% !important;
+                }
+
+                .btn-primary {
+                    width: 63% !important;
+                    padding: 0 !important;
+                    text-align: center !important;
+                }
+            }
+
+            // Status label + toggle — flex row with space between
+            .sub-group {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin: 5px 0 20px 0;
+                width: 100%;
+
+                .form-label {
+                    display: block;
+                    line-height: 42px;
+                    font-weight: 600;
+                    font-size: 15px;
+                    color: #5b7397;
+                }
+            }
+
+            .awdp_plugin_info {
+                text-align: right;
+                margin-top: 0;
+
+                .form-group {
+                    display: flex;
+                    align-items: center;
+                    justify-content: flex-end;
+
+                    .form-label {
+                        line-height: 33px;
+                        padding-right: 25px;
+                        margin-top: 4px;
+                        margin-bottom: 5px;
+                        letter-spacing: 0.1px;
+                        text-align: right;
+                        font-size: 14px;
+                        color: #002257;
+                        font-weight: 600;
+                    }
+                }
+
+                .awdp_textbox {
+                    width: 100%;
+                    margin-top: 50px;
+                    max-width: 260px;
+                    margin-left: auto;
+
+                    &:first-child {
+                        margin-top: 40px;
+                    }
+
+                    h4 {
+                        font-size: 15px;
+                        font-weight: 600;
+                        font-style: normal;
+                        font-stretch: normal;
+                        line-height: normal;
+                        letter-spacing: 0.1px;
+                        text-align: right;
+                        color: #002257;
+                        user-select: none;
+                        margin: 0 0 10px 0;
+                    }
+
+                    p {
+                        opacity: 0.5;
+                        font-size: 14px;
+                        font-weight: normal;
+                        font-style: normal;
+                        font-stretch: normal;
+                        line-height: 22px;
+                        letter-spacing: 0.1px;
+                        text-align: right;
+                        user-select: none;
+                        color: #002257;
+                        margin: 0 0 15px 0;
+                    }
+
+                    a {
+                        opacity: 0.9;
+                        font-size: 14px;
+                        font-weight: normal;
+                        font-style: normal;
+                        font-stretch: normal;
+                        line-height: normal;
+                        letter-spacing: 0.1px;
+                        text-align: right;
+                        color: #002257;
+                        text-decoration: underline;
+                    }
+                }
+            }
+        }
+
+        .awdp_loader {
+            top: 0 !important;
+        }
+    }
+}
+
+
+// ============================================================
+// Field group card component
+// Layout: heading full-width at top, content below
+// ============================================================
+
+.awdp_field_group {
+    margin-bottom: 30px;
+    position: relative;
+    display: flex;
+    flex-direction: column; // stacked: label on top, content below
+    flex-wrap: nowrap;
+    align-items: stretch;
+    background: #FFFFFF;
+    box-shadow: 0px 2px 14px rgba(11, 23, 49, 0.15);
+    border-radius: 10px;
+
+    &.no_padding {
+        padding-bottom: 0;
+    }
+
+    // Top heading panel — flex row: title left, optional help link/text right
+    // Uses min-height (not top/bottom padding) for consistent height across all cards
+    .awdp_group_label {
+        flex: 0 0 auto;
+        width: 100%;
+        min-height: 50px; // uniform height regardless of child count
+        padding: 0 30px; // horizontal only — vertical via min-height + flex centering
+        box-sizing: border-box;
+        background: #F4F9FD;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+        border-bottom: solid 1px #E7ECF4;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center; // vertically centres all children regardless of their height
+        gap: 16px;
+
+        // Section title — fills all space to the left
+        h4 {
+            flex: 1 1 0;
+            min-width: 0; // allow shrink below content width if needed
+            margin: 0;
+            padding: 0;
+            font-size: 15px;
+            font-weight: 600;
+            color: #002257;
+            line-height: 22px;
+        }
+
+        // Direct non-h4 children (p.helpText OR the wrapper div used in conditional JSX)
+        // All get zero box-model so they can't silently expand the header height
+        >p,
+        >div {
+            flex: 0 0 auto;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex;
+            align-items: center;
+            align-self: center;
+            line-height: 22px !important;
+        }
+
+        // helpText paragraph and any nested p inside a wrapper div
+        p.helpText {
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: 12px !important;
+            line-height: 22px !important;
+            color: #617697;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+
+            a {
+                font-size: 13px !important;
+                font-weight: 500;
+                white-space: nowrap;
+                text-decoration: none;
+                color: #2196F3;
+                line-height: 22px;
+
+                &:hover {
+                    text-decoration: underline;
+                }
+            }
+        }
+    }
+
+
+    // Content panel below the heading — full width
+    .awdp_group_content {
+        flex: 1;
+        padding: 25px 0 10px 0;
+        box-sizing: border-box;
+
+        // 3:4 column ratio
+        .wid34_col {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            flex-wrap: wrap;
+
+            .form-group {
+                flex: 0 0 70%;
+
+                &:last-child {
+                    flex: 0 0 30%;
+                }
+            }
+        }
+
+        // 4:3 column ratio
+        .wid43_col {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            flex-wrap: wrap;
+
+            .form-group {
+                flex: 0 0 30%;
+
+                &:last-child {
+                    flex: 0 0 70%;
+                }
+            }
+        }
+    }
+
+    p.helpText {
+        margin-bottom: 20px;
+        margin-top: -20px;
+        font-size: 12px;
+        user-select: none;
+
+        &.pHelp {
+            margin-bottom: 0;
+            margin-top: -40px;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        ul {
+            list-style-type: disc;
+            margin: 0;
+            padding: 0 0 0 20px;
+
+            li {
+                margin: 0;
+                padding: 0;
+                line-height: 20px;
+                font-size: 12px;
+            }
+        }
+    }
+
+    // Save changes — full-width bottom bar with button right-aligned
+    .awdp_save_changes {
+        padding: 14px 30px !important;
+        flex: 0 0 auto;
+        width: 100%;
+        box-sizing: border-box;
+        position: relative;
+        margin-left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end; // button sits at the right
+        border-top: solid 1px #E7ECF4;
+
+        .btn {
+            @include awdp-btn-base;
+            height: 42px;
+            background: #1597FF;
+            box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.08);
+            border-radius: 5px;
+            padding: 0 36px;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 0.1px;
+            text-align: center;
+            margin-left: 0 !important;
+            position: relative;
+
+            &.btn-secondary {
+                background: #fff;
+                border: solid 1px var(--awdp-border);
+                color: #a3b2c5;
+
+                &:disabled {
+                    color: #fff;
+                }
+            }
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: text;
+                color: #1eb5ff;
+            }
+
+            &.loading {
+                color: transparent !important;
+            }
+        }
+
+        // Spinner overlay inside the button (flexbox centered)
+        .awdp_buttonLoader_wrapper {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            pointer-events: none !important;
+            z-index: 10 !important;
+        }
+
+        .awdp_buttonLoader {
+            position: static !important;
+            margin: 0 !important;
+            width: 14px !important;
+            height: 14px !important;
+            display: inline-block !important;
+        }
+
+        &.awdp_list_save {
+            box-shadow: none;
+            background: none;
+            padding-top: 40px;
+        }
+    }
+
+    // Saved / error indicator (absolute overlay)
+    .awdp_update_text {
+        color: #1eb5ff;
+        font-weight: 600;
+        margin-left: 25px;
+        height: 30px;
+        border-radius: 3px;
+        line-height: 30px;
+        text-align: center;
+        padding: 0;
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+
+        span {
+            font-size: 20px;
+            animation-name: blink;
+            animation-duration: 1.4s;
+            animation-iteration-count: infinite;
+            animation-fill-mode: both;
+            line-height: 30px;
+            margin: 1px;
+
+            &:nth-child(1) {
+                margin-left: 2px;
+            }
+
+            &:nth-child(2) {
+                animation-delay: .2s;
+            }
+
+            &:nth-child(3) {
+                animation-delay: .4s;
+            }
+        }
+    }
+
+    // Toggle group
+    .toggle-group {
+        .form-label {
+            width: auto !important;
+            line-height: 33px !important;
+            margin: 0 !important;
+        }
+
+        .react-toggle {
+            width: auto;
+        }
+
+        &.toogle-full {
+            display: flex !important;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+
+            .react-toggle {
+                margin-bottom: 0;
+            }
+        }
+
+    }
+}
+
+
+// ============================================================
+// Settings page max-width wrapper
+// ============================================================
+
+.awdp_settings {
+    // max-width: 1200px;
+
+    .awdp_field_group {
+        box-shadow: none;
+        border-radius: 0;
+        margin: 0;
+        padding: 0;
+    }
+}
+
+
+// ============================================================
+// Tooltip info icon
+// ============================================================
+
+.awdp_info {
+    position: absolute;
+    top: 5px;
+    right: 0;
+
+    i {
+        height: 18px;
+        width: 18px;
+        background: url(../../../assets/images/image-actions.png) no-repeat;
+        background-position: -93px -2px;
+        display: inline-block;
+        cursor: pointer;
+    }
+
+    span {
+        visibility: hidden;
+        width: 250px;
+        font-size: 13px;
+        background-color: #000;
+        color: #fff;
+        text-align: center;
+        padding: 10px;
+        border-radius: 6px;
+        position: absolute;
+        z-index: 1;
+        top: -15px;
+        bottom: auto;
+        right: 140%;
+        opacity: 0;
+        transition: opacity 0.3s;
+
+        &::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 100%;
+            margin-top: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: transparent transparent transparent #000;
+        }
+    }
+
+    &:hover span {
+        visibility: visible;
+        opacity: 1;
+    }
+}
+
+
+// ============================================================
+// Keyframes
+// ============================================================
+
+@keyframes blink {
+    0% {
+        opacity: .2;
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: .2;
+    }
+}
+
+
+// ============================================================
+// Listing actions
+// ============================================================
+
+.awdp_listing_actions {
+    .awdp_selectList {
+        .awdp_discount__control {
+            border: 1px solid var(--awdp-border);
+            border-radius: var(--awdp-radius-sm) !important;
+        }
+    }
+}
+
+
+// ============================================================
+// List table
+// ============================================================
+
+.awdp_list_table {
+    background: #FFFFFF;
+    box-shadow: -1px 1px 13px -3px rgba(0, 0, 0, 0.15);
+    border-radius: 10px;
+    overflow: hidden;
+
+    thead {
+        background: #F7FBFF !important;
+
+        th {
+            font-style: normal;
+            font-weight: 700 !important;
+            font-size: 13px !important;
+            text-transform: uppercase;
+            color: #617697 !important;
+
+            span.awdp-sort-label {
+                cursor: pointer;
+            }
+
+            span.awdp-sort {
+                margin-left: 5px;
+                position: relative;
+
+                a {
+                    background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+                    width: 10px;
+                    height: 8px;
+                    display: inline-block;
+                    position: absolute;
+
+                    &.awdp-sort-asc {
+                        background-position: -644px -8px;
+                        top: 1px;
+                    }
+
+                    &.awdp-sort-desc {
+                        background-position: -644px -16px;
+                        bottom: 1px;
+                    }
+                }
+            }
+
+            &.is-sorted span.awdp-sort a {
+                opacity: 0.35;
+
+                &.is-active {
+                    opacity: 1;
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================
+// Upgrade / upsell banner
+// Changed from all-float children to a flex row
+// ============================================================
+
+.awdp_upgrade {
+    background: url(../../../assets/images/wdp-bg.svg) no-repeat;
+    height: 70px;
+    width: 100%;
+    background-size: cover;
+    border-radius: 12px;
+    padding: 13px 20px;
+    box-sizing: border-box;
+    margin-top: 10px;
+    max-width: 1200px;
+    display: flex;
+    align-items: center;
+
+    .awdp_up_btn {
+        background: #40E7C4;
+        border-radius: 5px;
+        padding: 0 10px;
+        color: #172A68;
+        text-transform: uppercase;
+        height: 27px;
+        line-height: 26px;
+        font-weight: 500;
+        margin: 0 20px 0 0;
+        flex-shrink: 0;
+    }
+
+    h3 {
+        font-size: 32px;
+        line-height: 40px;
+        color: #FFFFFF;
+        font-weight: 400;
+        margin: 0 40px 0 0;
+        padding: 0;
+        flex-shrink: 0;
+    }
+
+    p {
+        line-height: 46px;
+        font-size: 18px;
+        color: #FFFFFF;
+        font-weight: 400;
+        margin: 0;
+        padding: 0;
+    }
+
+    // Arrow link pushed to the far right
+    a {
+        font-size: 22px;
+        line-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        color: #FFFFFF;
+        font-weight: 400;
+        margin: 0;
+        padding: 0;
+        margin-left: auto;
+        text-decoration: none;
+        position: relative;
+        padding-right: 40px;
+
+        &:after {
+            content: '';
+            background: url(../../../assets/images/arrow.svg) no-repeat;
+            height: 30px;
+            width: 30px;
+            position: absolute;
+            right: 0;
+            top: 5px;
+        }
+    }
+}
+
+
+// ============================================================
+// Page-specific overrides
+// ============================================================
+
+#awdp_ui_lists {
+    .awdp_content_right {
+        padding-top: 10px;
+    }
+
+    .awdp_produc_detail {
+        &.awdp_padding {
+            margin-top: 30px !important;
+        }
+    }
+
+    .awdp_add_button {
+        display: inline-block !important;
+    }
+
+    // .awdp_listing { max-width: 1200px; }
+}
+
+#awdp_ui_settings {
+    .awdp_content_right {
+        padding-top: 10px;
+    }
+
+    .awdp_actions {
+        margin-bottom: 33px !important;
+    }
+
+    .awdp_field_group {
+        background: none;
+        border: none;
+        padding: 20px 0 0 0;
+    }
+}
+
+
+// ============================================================
+// Details page — back button & add button toggles
+// ============================================================
+
+.wdpa-details {
+
+    // Back button: changed to inline-flex for icon alignment
+    .awdp_back_button {
+        display: inline-flex !important;
+        align-items: center;
+        font-size: 23px;
+        font-weight: 400;
+        margin: 0 10px 0 0;
+        color: #002257;
+        padding: 0;
+        line-height: 30px;
+        text-decoration: none;
+
+        &::before {
+            background: url(../../../assets/images/image-actions.png) no-repeat;
+            content: '';
+            height: 22px;
+            width: 22px;
+            margin-right: 5px;
+            flex-shrink: 0;
+            background-position: -2px 0;
+        }
+    }
+
+    .awdp_tittle_no_link {
+        display: none !important;
+    }
+
+    .awdp_add_button {
+        display: inline-block !important;
+    }
+}
+
+
+// ============================================================
+// Table rows
+// ============================================================
+
+tr.awdpTableRow {
+    border-bottom: 1px solid #DFE6EE !important;
+    background: #fff !important;
+
+    td {
+        color: rgba(12, 14, 51, 0.75);
+        font-size: 13px;
+        line-height: 32px;
+        padding: 14px 5px 10px 5px;
+        position: relative;
+
+        a {
+            color: #0C0E33;
+            font-size: 14px;
+            line-height: 24px;
+            display: inline-block;
+            font-weight: 600;
+            text-decoration: none;
+
+            &:hover {
+                color: #888888;
+            }
+
+            &:focus {
+                box-shadow: none;
+                border: none;
+            }
+
+            &.awdp_action_link {
+                margin-right: 4px;
+            }
+        }
+
+        span {
+            color: #7ad03a;
+            font-weight: 600;
+            background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+            width: 20px;
+            height: 20px;
+            margin: 0 8px 0 0;
+            display: inline-block;
+
+            &.awdp_inactive {
+                color: #888888;
+            }
+
+            &.awdp_delete_rule {
+                background-position: -42px -5px;
+                cursor: pointer;
+            }
+
+            &.awdp_edit_rule {
+                background-position: -242px -5px;
+                cursor: pointer;
+            }
+
+            &.awdp_dupe_rule {
+                background-position: -373px -5px;
+                cursor: pointer;
+            }
+
+            &.awdp_draggable {
+                background-position: -605px -5px;
+                cursor: grab;
+                margin: 5px 0 0 8px;
+                opacity: 0.6;
+                touch-action: none;
+                user-select: none;
+            }
+        }
+
+        &:first-child {
+            padding-left: 15px;
+        }
+
+        &.nopadding {
+            padding: 0;
+        }
+
+        &.small {
+            width: 10%;
+        }
+
+        &.large {
+            width: 17%;
+        }
+
+        &.xlarge {
+            width: 20%;
+        }
+
+        &.xxxlarge {
+            width: 50%;
+        }
+
+        &.xxlarge {
+            width: 70%;
+        }
+
+        &.xsmall {
+            width: 8%;
+        }
+
+        &.tiny {
+            width: 7%;
+        }
+
+        &.micro {
+            width: 5%;
+        }
+
+        &.nano {
+            width: 2%;
+        }
+
+        .react-toggle {
+            .react-toggle-track {
+                height: 25px;
+                width: 46px;
+            }
+
+            .react-toggle-thumb {
+                top: 3px;
+                left: 4px;
+                width: 19px;
+                height: 19px;
+            }
+        }
+
+    }
+}
+
+tr.awdpTableRow td .awdp_checkbox,
+.awdp_list_table thead th.awdp-col-select .awdp_checkbox {
+    height: 20px;
+    width: 20px;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+
+    label {
+        position: relative;
+        cursor: pointer;
+        width: 20px;
+        height: 20px;
+        display: inline-block;
+        vertical-align: top;
+
+        &:before {
+            content: '';
+            -webkit-appearance: none;
+            background-color: transparent;
+            padding: 9px;
+            border: 1px solid #B2B1B1;
+            display: inline-block;
+            position: relative;
+            cursor: pointer;
+            margin-right: 5px;
+            border-radius: 3px;
+        }
+
+        &.disabled {
+            cursor: default;
+            opacity: 0.5;
+        }
+    }
+
+    input {
+        padding: 0;
+        margin-bottom: 0;
+        cursor: pointer;
+        position: absolute;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        vertical-align: unset;
+        z-index: 1;
+        opacity: 0;
+
+        &:checked+label:after {
+            content: '';
+            display: block;
+            position: absolute;
+            top: 3px;
+            left: 7px;
+            width: 4px;
+            height: 11px;
+            border: solid #0079bf;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        &:indeterminate+label:after {
+            content: '';
+            display: block;
+            position: absolute;
+            top: 9px;
+            left: 4px;
+            width: 10px;
+            height: 2px;
+            background: #0079bf;
+            border: none;
+            border-radius: 1px;
+            transform: none;
+        }
+    }
+}
+
+.awdp_list_table thead th.awdp-col-select {
+    position: relative;
+    vertical-align: middle;
+}
+
+tr.awdpTableRow {
+    &:last-child {
+        border: none;
+    }
+
+    &:hover {
+        background: rgba(109, 113, 249, 0.05);
+
+        &>.awdp_badge_actions a {
+            visibility: visible;
+        }
+    }
+}
+
+
+// ============================================================
+// List table loader overlay
+// ============================================================
+
+.awdp_list_table {
+    position: relative;
+
+    .awdp_loader {
+        min-height: auto !important;
+        height: 100%;
+        position: absolute !important;
+        top: 60px;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(255, 255, 255, 0.5);
+        z-index: 1;
+    }
+}
+
+
+// ============================================================
+// Bulk actions toolbar
+// Changed from float-based children to flex row
+// ============================================================
+
+.awdp_bulk_action {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    margin-bottom: 27px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+
+    .awdp_col {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 2%;
+
+        &:first-child {
+            flex: 0 0 24%;
+
+            .awdp_selectList {
+                width: 60%;
+            }
+
+            .btn {
+                width: 35%;
+                padding: 0;
+                text-align: center;
+            }
+        }
+
+        &:nth-child(2n) {
+            flex: 0 0 20%;
+        }
+
+        &:nth-child(3n) {
+            margin-left: auto;
+        }
+
+        .awdp_selectList {
+            width: 100%;
+        }
+
+        .btn {
+            @include awdp-btn-base;
+            height: 40px;
+            background-color: var(--awdp-primary);
+            padding: 0 36px;
+            color: #ffffff;
+            font-size: 15px;
+            line-height: 38px;
+            letter-spacing: 0.1px;
+            margin: 0 !important;
+        }
+
+        a {
+            line-height: 40px;
+            display: inline-flex;
+            align-items: center;
+            margin: 0 10px;
+            text-decoration: none;
+            outline: none !important;
+            font-style: normal;
+            font-weight: 400;
+            font-size: 16px;
+            color: #31437B;
+
+            // "Add new" link with plus icon
+            &.awdp_add_new_link {
+                &:before {
+                    @include awdp-icon-before('../../../assets/images/image-actions.png',
+                        22, 22, -26, 0);
+                }
+            }
+
+            // "Quick setup" link with wizard icon
+            &.awdp_quick_setup {
+                font-size: 14px;
+                text-transform: uppercase;
+                color: #2196F3;
+                border: 1px solid #2196F3;
+                border-radius: 5px;
+                padding: 0 15px;
+                font-weight: 600;
+
+                &:before {
+                    @include awdp-icon-before('../../../assets/images/acowdp-icons.png',
+                        29, 29, -667, -2);
+                }
+            }
+        }
+
+        .awdp_selectList {
+            .awdp_discount__control {
+                min-height: 40px !important;
+
+                .awdp_discount__value-container {
+                    padding: 5px 25px 5px 7px !important;
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================
+// Utility classes
+// ============================================================
+
+// Changed float: left + width:100% to just width:100% (block element)
+.awdp_borderTop {
+    border-top: 1px solid #eaedf0;
+    margin-top: 20px;
+    padding-top: 40px;
+    width: 100%;
+}
+
+// Label + select side by side — flex row
+.wdp-cols12 {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    .form-label {
+        flex: 0 0 48%;
+        line-height: 42px !important;
+        margin: 0 !important;
+    }
+
+    .awdp_selectList {
+        flex: 0 0 50%;
+    }
+}
+
+.awdp_no_rules {
+    padding: 25px 20px;
+    font-size: 16px;
+    color: #002257 !important;
+    display: block !important;
+    width: 100% !important;
+    background: none !important;
+    font-weight: normal !important;
+    margin: 0 !important;
+    height: auto !important;
+}
+
+.awdp_loader_outter {
+    position: relative;
+    height: 130px;
+    padding: 0;
+
+    .awdp_loader {
+        top: 0;
+    }
+}
+
+.marginb20 {
+    margin-bottom: 35px !important;
+}
+
+.margint20 {
+    margin-top: 20px;
+}
+
+.padding30 {
+    padding: 0 30px;
+}
+
+
+// ============================================================
+// Group container (condition groups)
+// Changed float: left + width:100% to display: block
+// ============================================================
+
+.group {
+    width: 100%;
+
+    .awdp_removegrp_outter {
+        width: 100%;
+        margin-top: 15px;
+    }
+}
+
+
+// ============================================================
+// Quantity pricing rules
+// ============================================================
+
+.quantity_outter {
+
+    // .qngrp rows: flex row so items line up horizontally
+    .qngrp {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+
+        .awdp_half {
+            flex: 0 0 auto;
+            margin: 0 !important;
+        }
+
+        .form-group {
+            flex: 0 0 auto;
+
+            label {
+                display: inline-block;
+                padding: 0 12px;
+                line-height: 42px !important;
+                width: auto !important;
+            }
+
+            input {
+                width: 144px !important;
+                display: inline-block;
+            }
+
+            &:first-child label {
+                padding-left: 0;
+            }
+        }
+
+        .range_dis_type {
+            flex: 0 0 auto;
+
+            .awdp_selectList {
+                width: 120px !important;
+                display: inline-block;
+            }
+
+            label {
+                display: inline-block;
+                padding: 0 12px;
+                line-height: 42px !important;
+                width: auto !important;
+            }
+        }
+
+        .awdp_info {
+            top: -25px !important;
+        }
+
+        .awdp_perc_sign {
+            display: inline-block;
+            padding: 0 0 0 12px !important;
+            margin: 0 !important;
+            line-height: 42px !important;
+            width: auto !important;
+            position: absolute;
+        }
+
+        &:first-child .awdp_add {
+            top: 52% !important;
+        }
+    }
+
+    // "Add row" button — inline-flex replaces float + position trick
+    .quantity_add {
+        display: inline-flex !important;
+        align-items: center;
+        position: relative !important;
+        font-weight: 500;
+        font-size: 15px;
+        line-height: 24px;
+        color: #1597FF;
+        width: auto !important;
+        height: 24px !important;
+        background: none !important;
+        margin: 0 !important;
+
+        &::before {
+            background: url(../../../assets/images/image-actions.png) no-repeat;
+            content: '';
+            height: 22px;
+            width: 22px;
+            margin-right: 7px;
+            flex-shrink: 0;
+            background-position: -26px 0;
+        }
+    }
+
+    // "Remove row" button — same pattern
+    .quantity_remove {
+        display: inline-flex;
+        align-items: center;
+        background: none !important;
+        padding: 0;
+        height: auto;
+        width: auto;
+        border: none;
+        cursor: pointer;
+
+        &::before {
+            background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+            content: '';
+            height: 22px;
+            width: 22px;
+            margin-right: 7px;
+            flex-shrink: 0;
+            background-position: -42px -4px;
+        }
+    }
+}
+
+
+// ============================================================
+// Quick Setup modal
+// Already using position: absolute + transform centering — kept as-is
+// Inner icon grid: changed from float to flex
+// ============================================================
+
+.awdp_QuickSetup {
+    min-height: 300px;
+    width: 90%;
+    position: absolute;
+    background: #FFFFFF;
+    box-shadow: 0px 2px 14px rgba(11, 23, 49, 0.15);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    flex-wrap: wrap;
+    max-width: 860px;
+    overflow: hidden;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    text-align: left;
+
+    .awdp_QuickLeft {
+        width: 100%;
+        padding: 40px 25px 30px 40px;
+        box-sizing: border-box;
+
+        // Icon grid: changed from float to flex
+        .awdp_Quick4Col {
+            width: 100%;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 2%;
+
+            .awdp_QuickCol {
+                flex: 0 0 18%;
+                text-align: center;
+                margin-bottom: 2%;
+
+                a {
+                    height: 140px;
+                    width: 100%;
+                    border: 1px solid #617697;
+                    border-radius: 6px;
+                    display: inline-flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    text-decoration: none;
+                    letter-spacing: 0.01em;
+                    color: #002257;
+                    font-weight: 500;
+                    font-size: 13px;
+                    line-height: 20px;
+                    position: relative;
+
+                    span {
+                        display: inline-block;
+                        width: 100px;
+                        height: 100px;
+                        position: relative;
+                        padding-top: 55px;
+                        box-sizing: border-box;
+
+                        &:before {
+                            background: url(../../../assets/images/quick-icons.png) no-repeat;
+                            content: '';
+                            height: 48px;
+                            width: 48px;
+                            position: absolute;
+                            top: 5px;
+                            left: 50%;
+                            transform: translateX(-50%);
+                        }
+                    }
+
+                    &.awdp-icon-01 span::before {
+                        background-position: -2px -2px;
+                    }
+
+                    &.awdp-icon-02 span::before {
+                        background-position: -52px -2px;
+                    }
+
+                    &.awdp-icon-03 span::before {
+                        background-position: -102px -2px;
+                    }
+
+                    &.awdp-icon-04 span::before {
+                        background-position: -152px -2px;
+                    }
+
+                    &.awdp-icon-05 span::before {
+                        background-position: -202px -2px;
+                    }
+
+                    &.awdp-icon-06 span::before {
+                        background-position: -252px -2px;
+                    }
+
+                    &.awdp-icon-07 span::before {
+                        background-position: -302px -2px;
+                    }
+
+                    &.awdp-icon-08 span::before {
+                        background-position: -352px -2px;
+                    }
+
+                    &.awdp-icon-09 span::before {
+                        background-position: -402px -2px;
+                    }
+
+                    &.awdp-icon-10 span::before {
+                        background-position: -452px -2px;
+                    }
+                }
+            }
+        }
+    }
+
+    .awdp_QuickRight {
+        display: none;
+        width: 40%;
+        background: #E8F5FF;
+        box-sizing: border-box;
+        padding: 40px;
+
+        li {
+            margin-bottom: 22px;
+
+            a {
+                text-decoration: none;
+                font-weight: 500;
+                font-size: 15px;
+                line-height: 21px;
+                letter-spacing: 0.01em;
+                color: #002B80;
+                position: relative;
+                padding-right: 15px;
+
+                &:before {
+                    content: '';
+                    background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+                    width: 10px;
+                    height: 15px;
+                    background-position: -746px -8px;
+                    display: inline-block;
+                    position: absolute;
+                    right: 0;
+                    top: 50%;
+                    transform: translateY(-50%);
+                }
+            }
+        }
+    }
+
+    h3 {
+        font-weight: 500 !important;
+        font-size: 20px !important;
+        line-height: 28px !important;
+        color: #2196F3 !important;
+        margin: 0 !important;
+
+        a.awdp_add_new_link {
+            font-size: 14px;
+            text-transform: uppercase;
+            color: #002257;
+            border: 1px solid #617697;
+            border-radius: 5px;
+            padding: 3px 15px;
+            text-decoration: none;
+            margin-left: 10px;
+            position: relative;
+            top: -1px;
+        }
+    }
+
+    p {
+        font-weight: 400 !important;
+        font-size: 14px !important;
+        line-height: 28px !important;
+        color: #002257 !important;
+        margin: 0 0 20px 0 !important;
+    }
+
+    // Close button (absolute — kept as-is)
+    .awdp-close {
+        height: 15px;
+        width: 15px;
+        display: inline-block;
+        position: absolute;
+        top: 47px;
+        right: 40px;
+
+        &:before {
+            content: '';
+            background: url(../../../assets/images/acowdp-icons.png) no-repeat;
+            width: 15px;
+            height: 15px;
+            background-position: -710px -8px;
+            display: inline-block;
+        }
+    }
+}
+
+
+// ============================================================
+// Product listing detail overrides
+// ============================================================
+
+.product_detail_bg_listing {
+    padding-top: 0 !important;
+
+    .awdp_productSelection,
+    .awdp_dynamicRequest {
+        width: 100%;
+
+        .form-group {
+
+            .group,
+            .awdp_repeat_item {
+                margin-bottom: 0 !important;
+            }
+        }
+    }
+
+    .tax_group {
+        max-width: none !important;
+
+        .awdp_repeat {
+            max-width: none !important;
+        }
+    }
+}
+
+
+// ============================================================
+// Help page
+// ============================================================
+
+#awdp_ui_help {
+    max-width: none;
+    width: 100%;
+}
+
+
+// ============================================================
+// Help page background
+// ============================================================
+
+.pricing-rules_page_awdp_ui_help {
+    #wpwrap {
+        background: #F1F8FE;
+    }
+}
+
+
+// ============================================================
+// Confirmation modal
+// ============================================================
+
+.ReactModalPortal {
+    .ReactModal__Overlay {
+        background: rgba(0, 0, 0, 0.7) !important;
+        z-index: 9999;
+
+        .ReactModal__Content {
+            text-align: center;
+            box-shadow: 0px 1px 3px 1px rgba(0, 0, 0, 0.15);
+            border-radius: 10px !important;
+            border: none !important;
+            padding: 25px 40px !important;
+            min-width: 300px;
+            background: #F7FBFF !important;
+
+            h2 {
+                font-size: 18px;
+                font-weight: 400;
+                font-style: normal;
+                font-stretch: normal;
+                line-height: normal;
+                letter-spacing: 0.1px;
+                color: #002257;
+                margin: 10px 0;
+            }
+
+            h4 {
+                color: #888888 !important;
+                font-size: 14px;
+                font-weight: 400;
+                font-style: normal;
+                font-stretch: normal;
+                line-height: normal;
+                letter-spacing: 0.1px;
+                margin: 10px 0;
+            }
+
+            .btn {
+                @include awdp-btn-base;
+                height: 40px;
+                background-color: #2196F3;
+                padding: 0 36px;
+                color: #ffffff;
+                font-size: 15px;
+                line-height: 38px;
+                letter-spacing: 0.1px;
+                margin-left: 0 !important;
+
+                &.btn-secondary {
+                    background: #fff;
+                    border: solid 1px var(--awdp-border);
+                    color: #a3b2c5;
+                }
+
+                &:disabled {
+                    opacity: 0.3;
+                    cursor: initial;
+                }
+            }
+
+            .warning_msg {
+                color: #a20303;
+            }
+        }
+    }
+}
+
+// ============================================================
+// Highlight selected color swatches in TwitterPicker
+// ============================================================
+.awdp-twitter-picker-wrapper {
+    display: inline-block;
+    width: 100%;
+    max-width: 276px;
+
+    // Body: swatch grid on top, # + hex + preview in one row below
+    .twitter-picker > div:last-child {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 6px !important;
+
+        // Swatches
+        > div[title] {
+            float: none !important;
+            margin: 0 6px 6px 0 !important;
+            order: 0;
+        }
+
+        // Repurpose the clear div as a full-width line break before the input row
+        > div:empty {
+            flex-basis: 100% !important;
+            width: 0 !important;
+            height: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+            order: 1 !important;
+            clear: none !important;
+        }
+
+        // # prefix
+        > div:not([title]):not(:empty):not(:has(> input)) {
+            float: none !important;
+            order: 2 !important;
+            flex: 0 0 auto !important;
+        }
+
+        // Hex input
+        > div:has(> input) {
+            float: none !important;
+            order: 3 !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+
+            input {
+                float: none !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+        }
+
+        // Color preview on the same row as # and hex input
+        &::after {
+            content: "" !important;
+            order: 4 !important;
+            display: block !important;
+            width: 30px !important;
+            height: 30px !important;
+            margin-left: 6px !important;
+            border-radius: 4px !important;
+            background-color: var(--selected-color, #ffffff) !important;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15) !important;
+            flex-shrink: 0 !important;
+            transition: background-color 0.15s ease;
+        }
+    }
+
+    $colors: (
+        "000000": "#000000",
+        "404040": "#404040",
+        "999999": "#999999",
+        "cccccc": "#cccccc",
+        "eaeaea": "#eaeaea",
+        "ff0707": "#ff0707",
+        "009ce0": "#009CE0",
+        "0062b1": "#0062b1",
+        "ffffff": "#ffffff",
+        "fcdc00": "#fcdc00",
+        "a4dd00": "#A4DD00",
+        "194d33": "#194d33",
+        "68ccca": "#68CCCA",
+        "aea1ff": "#AEA1FF",
+        "fda1ff": "#fda1ff"
+    );
+
+    @each $class, $hex in $colors {
+        &.selected-#{$class} {
+            div[title="#{$hex}" i] {
+                box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #002257 !important;
+                z-index: 10;
+                position: relative;
+            }
+        }
+    }
+}
+
+// ============================================================
+// Global Loading Button Centering Fix (using Flexbox)
+// ============================================================
+#awdp_ui_root,
+#awdp_ui_lists,
+#awdp_ui_settings {
+    .btn {
+        &.loading {
+            position: relative !important;
+            color: transparent !important;
+
+            // Flexbox wrapper covering the entire button
+            .awdp_buttonLoader_wrapper {
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 100% !important;
+                height: 100% !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                pointer-events: none !important;
+                z-index: 10 !important;
+            }
+
+            // Spinner inside the flex wrapper
+            .awdp_buttonLoader {
+                position: static !important;
+                margin: 0 !important;
+                width: 14px !important;
+                height: 14px !important;
+                display: inline-block !important;
+            }
+        }
+    }
+}

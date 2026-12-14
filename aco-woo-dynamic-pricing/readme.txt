@@ -7,7 +7,7 @@ Tags: WooCommerce Dynamic Pricing, WooCommerce Discount rules, WooCommerce Bulk 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.1.3
+Stable tag: 5.1.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -242,6 +242,11 @@ Acowebs privacy policy: https://acowebs.com/privacy-policy/
 Terms and conditions: https://acowebs.com/terms-conditions/
 
 == Changelog ==
+= 5.1.4 =
+* Security: fixed a request forgery issue in the admin rule and product list editors
+* Fixed: mini-cart original prices, and cart prices now follow the cart tax display setting
+* Fixed: WCPA quantity discounts and pricing table
+* Fixed: admin search with "&", "#" or "%", and loading a deleted product list
 = 5.1.3 =
 * Fixed: cart prices now match the product page for stacked rules, quantity tiers and scheduled sales
 * Fixed: WordPress timezone schedules, WCPA quantity tiers, variable product price markup and PHP 8 gift card errors
@@ -614,6 +619,8 @@ Terms and conditions: https://acowebs.com/terms-conditions/
 * Woocomerce discount plugin
 
 == Upgrade Notice ==
+= 5.1.4 =
+Security fix for the admin rule and product list editors. Update recommended for all users.
 = 5.1.3 =
 Fixes cart prices that differed from the product page (stacked product rules, quantity tiers, scheduled sales) and makes shop pages faster. Recommended for all users.
 = 5.1.2 =

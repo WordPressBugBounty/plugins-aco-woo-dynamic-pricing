@@ -8,36 +8,57 @@ jQuery(document).ready(function ($) {
     }
 
     /**
-     * WCPA filters are registered once and return the latest value. Adding a new filter per
-     * response (as before) piled them up; the last one added won, which the stored value keeps.
+     * WCPA values for the current product-page quantity, from the last answered quantity request:
+     * the discounted product price and the quantity discount rule for the add-on options. null =
+     * no AWDP value, so WCPA keeps its own (its product price, and the discount rule it got with the
+     * page). Each value only applies to the product/variation it was asked for.
+     *
+     * The filters are registered once and read these values (adding one per response piled them up).
      */
     var awdpWcpaPrice = null;
-    var awdpWcpaPriceFilter = false;
     var awdpWcpaRule = null;
-    var awdpWcpaRuleFilter = false;
+    var awdpWcpaContext = '';
+    var awdpWcpaFilters = false;
+    var awdpWcpaRequest = 0;
 
-    function awdpTriggerWcpaPriceUpdate(price) {
-        if ( ! awdpHasWpHooks() ) {
-            return;
-        }
-        awdpWcpaPrice = price;
-        if ( ! awdpWcpaPriceFilter ) {
-            awdpWcpaPriceFilter = true;
-            wp.hooks.addFilter('wcpa_product_price', 'wcpa', function () {
-                return awdpWcpaPrice;
-            }, 10);
-        }
-        document.dispatchEvent(new Event('wcpaTrigger', { bubbles: true }));
+    function awdpWcpaContextKey(productId, variationId) {
+        return String(parseInt(productId, 10) || 0) + ':' + String(parseInt(variationId, 10) || 0);
     }
 
-    function awdpSetWcpaDiscountRule(rule) {
-        awdpWcpaRule = rule;
-        if ( ! awdpWcpaRuleFilter ) {
-            awdpWcpaRuleFilter = true;
-            wp.hooks.addFilter('wcpa_discount_rule', 'wcpa', function () {
-                return awdpWcpaRule;
-            }, 10);
+    function awdpRegisterWcpaFilters() {
+        if ( awdpWcpaFilters || ! awdpHasWpHooks() ) {
+            return;
         }
+        awdpWcpaFilters = true;
+        wp.hooks.addFilter('wcpa_product_price', 'wcpa', function (value, productId, variationId) {
+            return ( awdpWcpaPrice !== null && awdpWcpaContextKey(productId, variationId) === awdpWcpaContext ) ? awdpWcpaPrice : value;
+        }, 10);
+        wp.hooks.addFilter('wcpa_discount_rule', 'wcpa', function (value, productId, variationId) {
+            return ( awdpWcpaRule !== null && awdpWcpaContextKey(productId, variationId) === awdpWcpaContext ) ? awdpWcpaRule : value;
+        }, 10);
+    }
+
+    /**
+     * Store the values of one quantity answer and let WCPA recalculate when they changed. WCPA
+     * recalculates on the quantity input before the answer arrives (with the previous values), so
+     * without this it kept showing the previous quantity's discount until its next recalculation.
+     */
+    function awdpApplyWcpaValues(context, price, rule) {
+        var before = JSON.stringify([awdpWcpaContext, awdpWcpaPrice, awdpWcpaRule]);
+        awdpWcpaContext = context;
+        awdpWcpaPrice = price;
+        awdpWcpaRule = rule;
+        if ( JSON.stringify([awdpWcpaContext, awdpWcpaPrice, awdpWcpaRule]) !== before ) {
+            document.dispatchEvent(new Event('wcpaTrigger', { bubbles: true }));
+        }
+    }
+
+    /**
+     * A quantity rule that discounts nothing: WCPA keeps the rule it got with the page (product
+     * price rules), which a zero rule used to override.
+     */
+    function awdpIsZeroWcpaRule(rule) {
+        return ! rule || typeof rule !== 'object' || ( ! Number(rule.fixed) && ! Number(rule.percentage) );
     }
 
     /**
@@ -131,36 +152,57 @@ jQuery(document).ready(function ($) {
     //         document.dispatchEvent(new Event("wcpaTrigger", {bubbles: true}));
     //     });
 
+        awdpRegisterWcpaFilters();
+
+        // One request for both WCPA values: {rule: quantity discount rule, price: discounted price}.
+        function awdpRequestWcpaValues($form) {
+            var qnty = $form.find('input[name="quantity"]').val();
+            // Simple products submit through button[name=add-to-cart], variable ones through a hidden input.
+            var product_id = $form.find('[name="add-to-cart"]').first().val() || $form.find('input[name="product_id"]').val();
+            var variation_id = $form.find('input[name="variation_id"]').val();
+            var context = awdpWcpaContextKey(product_id, variation_id);
+            var requestId = ++awdpWcpaRequest;
+            $.ajax({
+                dataType : "json",
+                url : awdajaxobject.url,
+                data : {
+                    action: 'awdp_free_wcpa_quantity',
+                    nonce: awdajaxobject.nonce,
+                    prodID: product_id,
+                    varID: variation_id,
+                    proCount: qnty
+                },
+                success: function(response) {
+                    // A newer request (quantity or variation changed meanwhile) decides.
+                    if ( requestId !== awdpWcpaRequest || response == null || typeof response !== 'object' ) {
+                        return;
+                    }
+                    awdpApplyWcpaValues(
+                        context,
+                        awdpShouldApplyWcpaPriceOverride(response.price) ? response.price : null,
+                        awdpIsZeroWcpaRule(response.rule) ? null : response.rule
+                    );
+                }
+            });
+        }
+
         $('form.cart').find('[name=quantity]').on('change input', function() {
             var input = this;
             awdpAfterPause(input, 'awdpWcpaTimer', function () {
-                let qnty = $(input).parents('form.cart').find('input[name="quantity"]').val();
-                let product_id = $(input).parents('form.cart').find('button[name="add-to-cart"]').val();
-                let variation_id = $(input).parents('form.cart').find('input[name="variation_id"]').val();
-                // One request for both WCPA values: {rule: quantity discount rule, price: discounted price}.
-                // The rule is set before the price update, so the WCPA recalculation it triggers uses both.
-                $.ajax({
-                    dataType : "json",
-                    url : awdajaxobject.url,
-                    data : {
-                        action: 'awdp_free_wcpa_quantity',
-                        nonce: awdajaxobject.nonce,
-                        prodID: product_id,
-                        varID: variation_id,
-                        proCount: qnty
-                    },
-                    success: function(response) {
-                        if ( response == null || typeof response !== 'object' ) {
-                            return;
-                        }
-                        if ( response.rule != null ) {
-                            awdpSetWcpaDiscountRule(response.rule);
-                        }
-                        if ( awdpShouldApplyWcpaPriceOverride(response.price) ) {
-                            awdpTriggerWcpaPriceUpdate(response.price);
-                        }
-                    }
-                });
+                awdpRequestWcpaValues($(input).closest('form.cart'));
+            });
+        });
+
+        // The values belong to one variation: ask again for the newly selected one (or the parent).
+        // Nothing stored and quantity 1 (page load) is the state before any quantity change: no request.
+        $(document.body).on('found_variation reset_data', 'form.variations_form', function () {
+            var $form = $(this);
+            var qty = parseFloat($form.find('input[name="quantity"]').val());
+            if ( awdpWcpaPrice === null && awdpWcpaRule === null && ! ( qty > 1 ) ) {
+                return;
+            }
+            awdpAfterPause(this, 'awdpWcpaVariationTimer', function () {
+                awdpRequestWcpaValues($form);
             });
         });
     }
@@ -404,7 +446,8 @@ jQuery(document).ready(function ($) {
                 ProdPrice: $table.attr('data-price'),
                 ProdVarPrice: $table.attr('data-var-price'),
                 ProdQty: qty,
-                variation_id: variationId
+                variation_id: variationId,
+                PriceSource: awdpIsWcpaPricedTable($table) ? 'wcpa' : ''
             }, function (response) {
                 if ( requestId !== awdpPriceRequest ) {
                     return;
@@ -533,6 +576,105 @@ jQuery(document).ready(function ($) {
             $table.data('awdpTableXhr', xhr);
         }
 
+        /**
+         * WooCommerce Product Add-ons (WCPA): tables of products with an add-on form (wrapped in
+         * .awdp-wcpa-pricing by the server) are priced from the form's unit price, product plus
+         * options, each time WCPA recalculates (wcpa_fields_updated). Once that happened, WCPA's
+         * update also covers variation changes, so the catalog-price variation handling skips them.
+         */
+        function awdpIsWcpaPricedTable($table) {
+            return $table.attr('data-awdp-wcpa') === '1';
+        }
+
+        function awdpRoundUnit(value) {
+            return Math.round(value * 1000000) / 1000000;
+        }
+
+        /**
+         * Undiscounted unit price for the table: the product's own active price (catalog or
+         * selected variation, shop tax display, as the server rendered it) plus WCPA's option price
+         * per unit before any discount. WCPA's own pre-discount total uses the regular price, so
+         * it is only taken as is when the options replace the product price (price override
+         * modes, or a product priced at 0), i.e. when it equals the options alone.
+         */
+        function awdpWcpaTableUnit($table, price) {
+            var qty = Number(price.quantity) > 0 ? Number(price.quantity) : 1;
+            var fee = Number(price._fee) || 0;
+            var total = Number(price._total);
+            var options = Number(price._option);
+            if ( ! isFinite(total) || ! isFinite(options) ) {
+                return null;
+            }
+            var totalUnit = ( total - fee ) / qty;
+            var optionUnit = ( options - fee ) / qty;
+
+            if ( Math.abs(totalUnit - optionUnit) < 0.000001 ) {
+                return totalUnit > 0 ? awdpRoundUnit(totalUnit) : null;
+            }
+
+            var catalog = NaN;
+            var variationId = awdpGetSelectedVariationId($table);
+            if ( variationId > 0 ) {
+                catalog = awdpResolveVariationPrice(awdpFindVariationFromForm(awdpGetProductForm($table), variationId));
+            }
+            if ( ! ( catalog > 0 ) ) {
+                catalog = parseFloat($table.data('awdpOriginalPrice'));
+            }
+            var unit = ( catalog >= 0 ? catalog : 0 ) + Math.max(0, optionUnit);
+            return unit > 0 ? awdpRoundUnit(unit) : null;
+        }
+
+        function awdpApplyWcpaPriceToTable($table, unit) {
+            var $wrap = $table.closest('.awdp-wcpa-pricing');
+            $wrap.removeAttr('data-awdp-wcpa-pending').prop('hidden', false);
+
+            var wasPriced = awdpIsWcpaPricedTable($table);
+            $table.attr('data-awdp-wcpa', '1');
+            if ( wasPriced && Math.abs(parseFloat($table.attr('data-price')) - unit) < 0.000001 ) {
+                return; // Same unit price: rows and "Your Price" are current.
+            }
+            $table.attr('data-price', unit);
+
+            // Rows from the same server code as a variation change; the current rows stay until
+            // the answer arrives (WCPA recalculates on every option change, no loader flicker).
+            var requestId = ++awdpTableRequest;
+            awdpAbortTableRequest($table);
+            var xhr = $.post(awdajaxobject.url, {
+                action: 'wdpAjax',
+                nonce: awdajaxobject.nonce,
+                type: 'change',
+                price: unit,
+                PriceSource: 'wcpa',
+                variation_id: awdpGetSelectedVariationId($table),
+                DisData: awdpGetTableDisData($table),
+                Rule: $table.attr('data-rule')
+            }, function (response) {
+                if ( requestId === awdpTableRequest && response ) {
+                    $table.find('tbody').html(response);
+                }
+            });
+            $table.data('awdpTableXhr', xhr);
+            awdpRefreshDynamicPrice($table, awdpGetCurrentQty($table));
+        }
+
+        if ( awdpHasWpHooks() && typeof wp.hooks.addAction === 'function' && $('.awdp-wcpa-pricing .wdp_table').length ) {
+            wp.hooks.addAction('wcpa_fields_updated', 'awdp', function (price) {
+                if ( ! price || typeof price !== 'object' ) {
+                    return;
+                }
+                $('.awdp-wcpa-pricing .wdp_table').each(function () {
+                    var $table = $(this);
+                    awdpEnsureTableOriginals($table);
+                    var unit = awdpWcpaTableUnit($table, price);
+                    if ( unit !== null ) {
+                        awdpApplyWcpaPriceToTable($table, unit);
+                    }
+                });
+            });
+            // WCPA's first calculation can run before this handler exists: ask for another one.
+            document.dispatchEvent(new Event('wcpaTrigger', { bubbles: true }));
+        }
+
         function awdpSyncSelectedVariation($form) {
             var variationId = parseInt($form.find('input[name="variation_id"], input.variation_id').val(), 10);
             if ( ! ( variationId > 0 ) ) {
@@ -541,7 +683,7 @@ jQuery(document).ready(function ($) {
             var variation = awdpFindVariationFromForm($form, variationId);
             awdpFindTablesForForm($form).each(function () {
                 var $table = $(this);
-                if ( parseInt($table.data('awdpAppliedVariation'), 10) === variationId ) {
+                if ( awdpIsWcpaPricedTable($table) || parseInt($table.data('awdpAppliedVariation'), 10) === variationId ) {
                     return;
                 }
                 if ( variation ) {
@@ -559,7 +701,9 @@ jQuery(document).ready(function ($) {
             }
             var $form = $(this);
             awdpFindTablesForForm($form).each(function () {
-                awdpApplyVariationToTable($(this), variation, $form);
+                if ( ! awdpIsWcpaPricedTable($(this)) ) {
+                    awdpApplyVariationToTable($(this), variation, $form);
+                }
             });
         });
 
@@ -574,7 +718,9 @@ jQuery(document).ready(function ($) {
         // selected variation after add-to-cart).
         $(document.body).on('reset_data', 'form.variations_form', function () {
             awdpFindTablesForForm($(this)).each(function () {
-                awdpResetQuantityTable($(this));
+                if ( ! awdpIsWcpaPricedTable($(this)) ) {
+                    awdpResetQuantityTable($(this));
+                }
             });
         });
 

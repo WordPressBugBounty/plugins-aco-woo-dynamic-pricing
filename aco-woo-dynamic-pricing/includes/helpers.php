@@ -816,14 +816,15 @@ if ( ! function_exists( 'awdp_resolve_strikeout_original' ) ) {
 }
 
 /**
- * Tax-adjusted regular price for shop/product HTML when the strikeout setting is on.
+ * Tax-adjusted regular price for shop/product or cart HTML when the strikeout setting is on.
  * Returns '' so callers keep the sale/catalog original.
  *
  * @param WC_Product $product Product or variation being displayed.
+ * @param string     $context 'shop' (shop tax display) or 'cart' (cart/checkout tax display).
  * @return float|string
  */
 if ( ! function_exists( 'awdp_get_product_strikeout_display_price' ) ) {
-	function awdp_get_product_strikeout_display_price( $product ) {
+	function awdp_get_product_strikeout_display_price( $product, $context = 'shop' ) {
 		if ( ! awdp_use_regular_as_strikeout() || ! $product || ! is_object( $product ) ) {
 			return '';
 		}
@@ -842,10 +843,13 @@ if ( ! function_exists( 'awdp_get_product_strikeout_display_price' ) ) {
 			return '';
 		}
 
-		$tax_display_mode = get_option( 'woocommerce_tax_display_shop' );
-		$display          = ( 'incl' === $tax_display_mode )
-			? wc_get_price_including_tax( $product, array( 'price' => $regular ) )
-			: wc_get_price_excluding_tax( $product, array( 'price' => $regular ) );
+		if ( 'cart' === $context ) {
+			$display = awdp_get_cart_tax_display_amount( $product, $regular );
+		} else {
+			$display = ( 'incl' === get_option( 'woocommerce_tax_display_shop' ) )
+				? wc_get_price_including_tax( $product, array( 'price' => $regular ) )
+				: wc_get_price_excluding_tax( $product, array( 'price' => $regular ) );
+		}
 
 		return $display ? $display : $regular;
 	}
@@ -934,6 +938,40 @@ if ( ! function_exists( 'awdp_get_cart_tax_display_amount' ) ) {
 		}
 
 		return (float) wc_get_price_excluding_tax( $product, $args );
+	}
+}
+
+/**
+ * Whether a product shows a WooCommerce Product Add-ons (WCPA) form. Its price then comes
+ * from the add-on options, which the storefront script adds to the pricing table.
+ *
+ * @param int $product_id Product ID.
+ * @return bool False when WCPA is inactive or too old to tell.
+ */
+if ( ! function_exists( 'awdp_free_product_has_wcpa_form' ) ) {
+	function awdp_free_product_has_wcpa_form( $product_id ) {
+		if ( ! defined( 'WCPA_VERSION' ) || ! function_exists( 'Acowebs\WCPA\has_form' ) ) {
+			return false;
+		}
+
+		return (bool) \Acowebs\WCPA\has_form( (int) $product_id );
+	}
+}
+
+/**
+ * Whether $current is lower than $original once both are rounded to the store's price
+ * decimals. Strike-through and "is this a discount" decisions use it, so
+ * two prices that only differ by a fraction of a cent (and print the same) are not struck.
+ *
+ * @param float|int|string $original Original / struck amount.
+ * @param float|int|string $current  Current / discounted amount.
+ * @return bool
+ */
+if ( ! function_exists( 'awdp_free_price_is_lower' ) ) {
+	function awdp_free_price_is_lower( $original, $current ) {
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+
+		return round( (float) $current, $decimals ) < round( (float) $original, $decimals );
 	}
 }
 

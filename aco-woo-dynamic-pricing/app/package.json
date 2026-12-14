@@ -1,0 +1,64 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "Build tooling for Acowebs WooCommerce Dynamic Pricing admin UI",
+  "private": true,
+  "scripts": {
+    "start": "webpack --watch --mode development --config webpack.config.js",
+    "build": "cross-env NODE_ENV=production webpack --mode production --progress --config webpack.config.js",
+    "analyze": "source-map-explorer ../assets/js/backend.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "browserslist": [
+    "> 1%",
+    "last 2 versions",
+    "not dead"
+  ],
+  "overrides": {
+    "browser-sync-webpack-plugin": {
+      "browser-sync": "$browser-sync"
+    }
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.9",
+    "@babel/plugin-transform-class-properties": "^7.25.9",
+    "@babel/preset-env": "^7.26.9",
+    "@babel/preset-react": "^7.26.3",
+    "@wordpress/babel-plugin-makepot": "^6.2.0",
+    "babel-loader": "^9.2.1",
+    "browser-sync": "^3.0.3",
+    "browser-sync-webpack-plugin": "^2.3.0",
+    "cross-env": "^7.0.3",
+    "css-loader": "^7.1.2",
+    "dotenv": "^16.4.7",
+    "mini-css-extract-plugin": "^2.9.2",
+    "sass": "^1.85.1",
+    "sass-loader": "^16.0.5",
+    "source-map-explorer": "^2.5.3",
+    "terser-webpack-plugin": "^5.3.11",
+    "webpack": "^5.98.0",
+    "webpack-cli": "^6.0.1",
+    "webpack-dev-server": "^5.2.0"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "dateformat": "^5.0.3",
+    "immutability-helper": "^3.1.1",
+    "moment": "^2.30.1",
+    "moment-timezone": "^0.5.47",
+    "react": "^18.3.1",
+    "react-color": "^2.19.3",
+    "react-datepicker": "^7.6.0",
+    "react-dom": "^18.3.1",
+    "react-lite-youtube-embed": "^2.4.0",
+    "react-modal": "^3.16.3",
+    "react-moment": "^1.1.3",
+    "react-router-dom": "^7.18.5",
+    "react-select": "^5.10.1",
+    "react-tabs": "^6.1.0",
+    "react-toggle": "^4.1.3"
+  }
+}
